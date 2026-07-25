@@ -15,12 +15,20 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from cleave.bpe import BPETokenizer, _PAT, _merge
+from cleave import analyze
+from cleave.corpus import SAMPLE_CORPUS
+from cleave.export_html import build_html
 
 _PASS = 0
 _FAIL = 0
 
 
 def check(name, cond):
+    """Record a sub-assertion. On failure we print, count it, and RAISE so that
+    (a) under pytest the enclosing test_* actually fails instead of showing green,
+    and (b) under the __main__ script runner the failure propagates to the
+    per-test try/except below. The runner catches AssertionError WITHOUT
+    re-counting, so each failing check is tallied exactly once (no double-count)."""
     global _PASS, _FAIL
     if cond:
         _PASS += 1
@@ -28,6 +36,7 @@ def check(name, cond):
     else:
         _FAIL += 1
         print(f"FAIL  {name}")
+        raise AssertionError(name)
 
 
 CORPUS = (
@@ -193,9 +202,238 @@ def test_encode_decode_identity_stress():
     check("encode->decode is identity across many corpus slices", ok)
 
 
+# --------------------------------------------------------------------------
+# Added: edge cases, error paths, and the analyze/corpus/export_html layers.
+# Expected values are derived from the code/formulas, never hardcoded to a
+# specific trained vocab, so they don't drift when the corpus/merges change.
+# --------------------------------------------------------------------------
+
+def test_train_below_floor_raises_and_names_floor():
+    # A fresh tokenizer has no specials, so the floor is exactly 256 bytes.
+    tok = BPETokenizer()
+    raised = False
+    message = ""
+    try:
+        tok.train("hello world", vocab_size=255)
+    except ValueError as exc:
+        raised = True
+        message = str(exc)
+    check("train(vocab_size below floor) raises ValueError", raised)
+    # The floor equals _merge_base; the message must name it so the caller knows
+    # the minimum. We compute the expected floor rather than hardcoding 256.
+    check("floor-error message names the floor value",
+          str(tok._merge_base) in message)
+
+
+def test_token_str_special_and_byte_branches():
+    tok = BPETokenizer(special_tokens=["<|endoftext|>"])
+    tok.train(CORPUS, vocab_size=300)
+    # special-id branch -> the reserved string, verbatim
+    special_id = tok.specials["<|endoftext|>"]
+    check("token_str(special id) returns the special string",
+          tok.token_str(special_id) == "<|endoftext|>")
+    # byte-id branch -> the decoded single byte
+    check("token_str(byte id) decodes that byte", tok.token_str(ord("a")) == "a")
+    # merged-id branch -> the concatenated decoded bytes of the merge.
+    # Pick any learned merge and confirm token_str equals its vocab bytes decoded.
+    if tok.merges:
+        merged_id = next(iter(tok.merges.values()))
+        expected = tok.vocab[merged_id].decode("utf-8", errors="replace")
+        check("token_str(merged id) decodes the merged bytes",
+              tok.token_str(merged_id) == expected)
+
+
+def test_non_utf8_aligned_token_shows_replacement_char():
+    # Byte 0x80 is a UTF-8 continuation byte with no lead byte -> not decodable
+    # on its own. token_str must not crash; it yields U+FFFD ("replacement char").
+    tok = BPETokenizer()
+    tok.train(CORPUS, vocab_size=300)
+    shown = tok.token_str(0x80)
+    check("token_str(0x80) yields the replacement char", shown == "�")
+    # BYTE-COUNT SEMANTICS (documented, current behavior): token_breakdown reports
+    # len(display_str.encode('utf-8')), NOT the raw byte length of the token. The
+    # display string here is U+FFFD, which is 3 UTF-8 bytes, so the reported byte
+    # count is 3 even though the underlying token is a single raw byte (0x80).
+    # This is a display-vs-raw mismatch inherent to routing bytes through str.
+    entry = {"id": 0x80, "text": shown, "bytes": len(shown.encode("utf-8"))}
+    check("replacement-char token reports 3 UTF-8 bytes (display, not raw)",
+          entry["bytes"] == 3 and entry["bytes"] != len(tok.vocab[0x80]))
+
+
+def test_decode_replacement_char_guard_on_lone_lead_byte():
+    # A lone lead byte (e.g. 0xC3 starts a 2-byte sequence) is an incomplete
+    # UTF-8 sequence. decode's errors="replace" guard turns it into U+FFFD
+    # instead of raising UnicodeDecodeError.
+    tok = BPETokenizer()
+    tok.train(CORPUS, vocab_size=300)
+    out = tok.decode([0xC3])
+    check("decode([lone lead byte]) returns replacement char, no crash",
+          out == "�")
+
+
+def test_decode_out_of_range_id_raises_keyerror():
+    # decode() does a direct self.vocab[i] lookup for non-special ids. An id that
+    # was never minted is a hard KeyError (current, pinned behavior -- there is no
+    # graceful handling for a bogus id, only for undecodable *bytes*).
+    tok = BPETokenizer()
+    tok.train(CORPUS, vocab_size=300)
+    raised = False
+    key = None
+    try:
+        tok.decode([10 ** 9])
+    except KeyError as exc:
+        raised = True
+        key = exc.args[0]
+    check("decode([out-of-range id]) raises KeyError", raised)
+    check("KeyError names the offending id", key == 10 ** 9)
+
+
+def test_zero_merge_boundary_still_roundtrips():
+    # vocab_size == _merge_base means zero merges: pure byte-level tokenizer.
+    tok = BPETokenizer()
+    tok.train("hello world, the cat sat", vocab_size=256)
+    num_merges = 256 - tok._merge_base
+    check("vocab_size==256 yields zero merges", num_merges == 0)
+    check("no merges were learned", tok.merges == {})
+    probe = "café 🚀 the cat\tsat\n"
+    check("byte-only tokenizer still round-trips losslessly",
+          tok.decode(tok.encode(probe)) == probe)
+    # With zero merges, every token is a raw byte, so token count == byte count.
+    check("zero-merge token count equals UTF-8 byte count",
+          len(tok.encode(probe)) == len(probe.encode("utf-8")))
+
+
+def test_empty_input_guards_no_zero_division():
+    tok = BPETokenizer()
+    tok.train(CORPUS, vocab_size=300)
+    check("compression_ratio('') returns 0.0", tok.compression_ratio("") == 0.0)
+    s = analyze.stats(tok, "")
+    check("stats('') tokens==0", s["tokens"] == 0)
+    check("stats('') bytes_per_token guarded to 0.0", s["bytes_per_token"] == 0.0)
+    check("stats('') chars_per_token guarded to 0.0", s["chars_per_token"] == 0.0)
+
+
+def test_overlapping_specials_prefer_longest():
+    # "<|end|>" is not a substring of "<|endoftext|>", but the split is still
+    # longest-first, so "<|endoftext|>" must resolve to ITS single id, and the
+    # shorter special's id must not appear.
+    tok = BPETokenizer(special_tokens=["<|end|>", "<|endoftext|>"])
+    tok.train(CORPUS, vocab_size=300)
+    long_id = tok.specials["<|endoftext|>"]
+    short_id = tok.specials["<|end|>"]
+    ids = tok.encode("a<|endoftext|>b")
+    check("longest special resolves to its single id exactly once",
+          ids.count(long_id) == 1)
+    check("shorter overlapping special is not emitted", short_id not in ids)
+    check("overlapping-specials text round-trips",
+          tok.decode(ids) == "a<|endoftext|>b")
+
+
+def test_explain_token_byte_leaf_and_merged_tree():
+    # Byte id -> a leaf (children is None).
+    tok = BPETokenizer()
+    tok.train(CORPUS, vocab_size=300)
+    leaf = analyze.explain_token(tok, ord("a"))
+    check("explain_token(byte id) has children None", leaf["children"] is None)
+    check("explain_token(byte id) reports its text", leaf["text"] == "a")
+
+    # Merged id -> a nested tree that bottoms out at byte tokens. Build a corpus
+    # that DETERMINISTICALLY forces a 2-level merge: (a,b)->256 then (256,256)->257.
+    nested_tok = BPETokenizer()
+    nested_tok.train("abab " * 100, vocab_size=258)
+    top_id = max(nested_tok.merges.values())
+    tree = analyze.explain_token(nested_tok, top_id)
+
+    def validate(node, depth):
+        if node["children"] is None:
+            # a leaf must be a raw byte token
+            check(f"explain_token leaf {node['id']} is a byte token (<256)",
+                  0 <= node["id"] < 256)
+            return depth
+        check(f"explain_token node {node['id']} has exactly 2 children",
+              len(node["children"]) == 2)
+        return max(validate(node["children"][0], depth + 1),
+                   validate(node["children"][1], depth + 1))
+
+    max_depth = validate(tree, 0)
+    check("merged token expands into a multi-level tree", max_depth >= 2)
+
+
+def test_cost_estimate_default_and_custom_prices():
+    tok = BPETokenizer()
+    tok.train(CORPUS, vocab_size=300)
+    text = "the cat sat on the mat and the dog sat"
+    n_tokens = len(tok.encode(text))
+
+    default = analyze.cost_estimate(tok, text)
+    check("default cost_estimate uses REFERENCE_PRICES labels",
+          set(default.keys()) == set(analyze.REFERENCE_PRICES.keys()))
+    # dollars == n_tokens / 1e6 * rate, rounded to 6dp -- computed, not hardcoded.
+    ok_default = all(
+        default[label] == round(n_tokens / 1_000_000 * rate, 6)
+        for label, rate in analyze.REFERENCE_PRICES.items())
+    check("default cost matches n_tokens/1e6*rate formula", ok_default)
+
+    custom = analyze.cost_estimate(tok, text, prices={"flat ($2/M)": 2.0})
+    check("custom prices dict is honored (only its labels present)",
+          set(custom.keys()) == {"flat ($2/M)"})
+    check("custom cost matches the formula",
+          custom["flat ($2/M)"] == round(n_tokens / 1_000_000 * 2.0, 6))
+
+
+def test_save_load_no_merges_restores_state():
+    # A tokenizer with a special but ZERO merges still round-trips through disk,
+    # restoring _merge_base and casting the special ids back to int.
+    tok = BPETokenizer(special_tokens=["<|endoftext|>"])
+    tok.train("hello world", vocab_size=257)  # _merge_base 257 -> 0 merges
+    check("precondition: no merges were learned", tok.merges == {})
+    p = os.path.join(tempfile.mkdtemp(), "nomerge.json")
+    tok.save(p)
+    reloaded = BPETokenizer.load(p)
+    check("reloaded no-merge tokenizer has empty merges", reloaded.merges == {})
+    check("reloaded _merge_base restored from file",
+          reloaded._merge_base == tok._merge_base == 257)
+    check("reloaded specials preserved",
+          reloaded.specials == {"<|endoftext|>": 256})
+    check("reloaded special ids are ints",
+          all(isinstance(v, int) for v in reloaded.specials.values()))
+    probe = "hi <|endoftext|> bye"
+    check("no-merge tokenizer still round-trips after reload",
+          reloaded.decode(reloaded.encode(probe)) == probe)
+
+
+def test_sample_corpus_roundtrips_and_has_unicode():
+    tok = BPETokenizer()
+    tok.train(SAMPLE_CORPUS, vocab_size=320)
+    check("SAMPLE_CORPUS round-trips losslessly",
+          tok.decode(tok.encode(SAMPLE_CORPUS)) == SAMPLE_CORPUS)
+    check("SAMPLE_CORPUS contains its multilingual markers",
+          "café" in SAMPLE_CORPUS and "Москва" in SAMPLE_CORPUS
+          and "東京" in SAMPLE_CORPUS)
+
+
+def test_build_html_smoke():
+    tok = BPETokenizer(special_tokens=["<|endoftext|>"])
+    tok.train(CORPUS, vocab_size=300)
+    html = build_html(tok)
+    check("build_html returns a str", isinstance(html, str))
+    check("build_html output is a full HTML document",
+          html.startswith("<!DOCTYPE html>"))
+    check("build_html substitutes the data placeholder",
+          "/*__DATA__*/" not in html)
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for fn in fns:
-        fn()
+        try:
+            fn()
+        except AssertionError:
+            # check() already printed FAIL and incremented _FAIL before raising;
+            # swallow here so the remaining tests still run and we don't double-count.
+            pass
+        except Exception as exc:  # a test that blew up for a non-check reason
+            _FAIL += 1
+            print(f"FAIL  {fn.__name__} (unexpected error: {exc!r})")
     print(f"\n{_PASS}/{_PASS + _FAIL} tests passed.")
     sys.exit(1 if _FAIL else 0)

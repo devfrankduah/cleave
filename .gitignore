@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 cleave_tokenizer.html
 .pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
