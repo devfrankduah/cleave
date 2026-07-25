@@ -177,7 +177,20 @@ class BPETokenizer:
             if i in rev_special:
                 out.extend(rev_special[i].encode("utf-8"))
             else:
-                out.extend(self.vocab[i])
+                piece = self.vocab.get(i)
+                if piece is None:
+                    # A bogus/out-of-range id has no bytes to expand to. Fail with
+                    # a clear message naming the id and the valid range, rather
+                    # than surfacing a raw KeyError from the dict lookup. (This is
+                    # a bad *id*; genuinely undecodable *bytes* are still handled
+                    # below by errors="replace".)
+                    max_id = max(self.vocab)
+                    if rev_special:
+                        max_id = max(max_id, max(rev_special))
+                    raise ValueError(
+                        f"decode got unknown token id {i}; "
+                        f"valid ids are 0..{max_id}")
+                out.extend(piece)
         # errors="replace" is only a guard for decoding an arbitrary/partial id
         # stream; a full encode->decode cycle never triggers it.
         return bytes(out).decode("utf-8", errors="replace")
@@ -209,6 +222,16 @@ class BPETokenizer:
         if token_id in rev_special:
             return rev_special[token_id]
         return self.vocab[token_id].decode("utf-8", errors="replace")
+
+    def token_bytes(self, token_id):
+        """Raw bytes a token expands to -- exactly what decode() emits for this id.
+        Its length is the token's TRUE byte size, independent of how token_str
+        renders it (a single raw byte like 0x80 shows as the 3-byte U+FFFD glyph
+        but is still one byte here)."""
+        rev_special = {i: s for s, i in self.specials.items()}
+        if token_id in rev_special:
+            return rev_special[token_id].encode("utf-8")
+        return self.vocab[token_id]
 
     def compression_ratio(self, text):
         """Bytes per token -- how much the tokenizer compresses this text.

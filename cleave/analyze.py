@@ -15,11 +15,13 @@ def token_breakdown(tok, text):
     UI needs to render colored token segmentation."""
     out = []
     for tid in tok.encode(text):
-        piece = tok.token_str(tid)
         out.append({
             "id": tid,
-            "text": piece,
-            "bytes": len(piece.encode("utf-8")),
+            "text": tok.token_str(tid),
+            # TRUE raw byte length of the token, not the byte length of its
+            # display string. A sub-character token (e.g. the raw byte 0x80)
+            # renders as U+FFFD -- 3 UTF-8 bytes -- but is really 1 byte.
+            "bytes": len(tok.token_bytes(tid)),
         })
     return out
 

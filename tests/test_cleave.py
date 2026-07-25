@@ -250,14 +250,14 @@ def test_non_utf8_aligned_token_shows_replacement_char():
     tok.train(CORPUS, vocab_size=300)
     shown = tok.token_str(0x80)
     check("token_str(0x80) yields the replacement char", shown == "�")
-    # BYTE-COUNT SEMANTICS (documented, current behavior): token_breakdown reports
-    # len(display_str.encode('utf-8')), NOT the raw byte length of the token. The
-    # display string here is U+FFFD, which is 3 UTF-8 bytes, so the reported byte
-    # count is 3 even though the underlying token is a single raw byte (0x80).
-    # This is a display-vs-raw mismatch inherent to routing bytes through str.
-    entry = {"id": 0x80, "text": shown, "bytes": len(shown.encode("utf-8"))}
-    check("replacement-char token reports 3 UTF-8 bytes (display, not raw)",
-          entry["bytes"] == 3 and entry["bytes"] != len(tok.vocab[0x80]))
+    # BYTE-COUNT SEMANTICS: the reported byte count is the token's TRUE raw byte
+    # length (how many underlying bytes the id maps to), independent of how it
+    # renders. token_bytes(0x80) is a single raw byte, so the count is 1 -- even
+    # though the U+FFFD display glyph would be 3 UTF-8 bytes. The display still
+    # shows "�"; only the COUNT is corrected to the real byte length.
+    entry = {"id": 0x80, "text": shown, "bytes": len(tok.token_bytes(0x80))}
+    check("single-byte token reports its 1 true raw byte (not 3 from display)",
+          entry["bytes"] == 1 and entry["bytes"] == len(tok.vocab[0x80]))
 
 
 def test_decode_replacement_char_guard_on_lone_lead_byte():
@@ -271,21 +271,21 @@ def test_decode_replacement_char_guard_on_lone_lead_byte():
           out == "�")
 
 
-def test_decode_out_of_range_id_raises_keyerror():
-    # decode() does a direct self.vocab[i] lookup for non-special ids. An id that
-    # was never minted is a hard KeyError (current, pinned behavior -- there is no
-    # graceful handling for a bogus id, only for undecodable *bytes*).
+def test_decode_out_of_range_id_raises_valueerror():
+    # decode() rejects an id it never minted with a CLEAR ValueError that names
+    # the offending id -- not a raw KeyError from the vocab lookup. (This guards
+    # bogus *ids*; genuinely undecodable *bytes* still get errors="replace".)
     tok = BPETokenizer()
     tok.train(CORPUS, vocab_size=300)
     raised = False
-    key = None
+    message = ""
     try:
         tok.decode([10 ** 9])
-    except KeyError as exc:
+    except ValueError as exc:
         raised = True
-        key = exc.args[0]
-    check("decode([out-of-range id]) raises KeyError", raised)
-    check("KeyError names the offending id", key == 10 ** 9)
+        message = str(exc)
+    check("decode([out-of-range id]) raises ValueError", raised)
+    check("ValueError names the offending id", str(10 ** 9) in message)
 
 
 def test_zero_merge_boundary_still_roundtrips():
