@@ -1,0 +1,12 @@
+[project]
+name = "cleave"
+version = "0.1.0"
+description = "A byte-level BPE tokenizer built from scratch, pure standard library."
+requires-python = ">=3.9"
+dependencies = []          # none: standard library only
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools]
+packages = ["cleave"]
