@@ -1,5 +1,7 @@
 # Cleave
 
+[![CI](https://github.com/devfrankduah/cleave/actions/workflows/ci.yml/badge.svg)](https://github.com/devfrankduah/cleave/actions/workflows/ci.yml)
+
 **A byte-level BPE tokenizer, built from scratch in pure Python — the layer that
 turns text into the integers a language model actually reads, and back again
 without losing a single byte.**
