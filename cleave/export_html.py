@@ -28,87 +28,110 @@ def build_html(tok):
     return _TEMPLATE.replace("/*__DATA__*/", payload)
 
 
-# The design: this page is about the atomic units of text, so the aesthetic is a
-# precision instrument, not a document. Ink-blue ground, paper text, and a single
-# warm signal color for token boundaries. Monospace throughout, because we are
-# looking at the machine's view of language. The signature element is the live
-# token strip: text you type resolves into discrete, numbered tiles.
+# The design: this page is about the atomic units of text, so it reads as a
+# precision instrument on a clean white ground. A sans display face frames the
+# page; monospace carries the token data (ids, bytes, tiles); a single blue
+# accent marks token boundaries. The signature element is the live token strip:
+# text you type resolves into discrete, hoverable tiles that reveal their ids.
 _TEMPLATE = r"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cleave — byte-level tokenizer</title>
+<title>Cleave, byte-level tokenizer</title>
 <style>
   :root{
-    --ink:#0f1b2d; --ink2:#16263d; --paper:#eef2f6; --muted:#8aa0bb;
-    --line:#28405e; --signal:#f4a259; --signal2:#6bd0c4; --ok:#7ee0a8;
+    --bg:#ffffff; --sub:#f5f5f7; --inset:#fafafa;
+    --ink:#1d1d1f; --ink2:#48484a; --muted:#86868b;
+    --line:#d2d2d7; --line2:#e8e8ed;
+    --accent:#0071e3; --accent-press:#0060c0; --accent-tint:rgba(0,113,227,.10);
+    --good:#1a7f4b; --bad:#c0392b;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",Arial,sans-serif;
+    --maxw:960px;
   }
   *{box-sizing:border-box}
-  html,body{margin:0}
-  body{
-    background:var(--ink); color:var(--paper);
-    font:15px/1.55 ui-monospace,"SF Mono",Menlo,Consolas,monospace;
-    -webkit-font-smoothing:antialiased; padding:0 20px 80px;
-  }
-  header{max-width:960px;margin:0 auto;padding:34px 0 20px;border-bottom:1px solid var(--line)}
-  .brand{display:flex;align-items:baseline;gap:14px}
-  h1{font-size:30px;letter-spacing:-.5px;margin:0;font-weight:700}
-  h1 .c{color:var(--signal)}
-  .tag{color:#9db2cc;font-size:13px}
-  .sub{color:#7f97b4;font-size:13px;margin-top:8px;max-width:70ch}
-  main{max-width:960px;margin:0 auto}
-  .panel{background:var(--ink2);border:1px solid var(--line);border-radius:10px;
-    padding:16px;margin-top:22px}
-  label.h{display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;
-    color:#8fa6c2;margin-bottom:9px}
-  textarea{width:100%;min-height:120px;resize:vertical;background:#0c1626;
-    color:var(--paper);border:1px solid var(--line);border-radius:8px;padding:12px;
-    font:inherit;line-height:1.5}
-  textarea:focus{outline:2px solid var(--signal);outline-offset:0;border-color:transparent}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
+       font-size:17px;line-height:1.5;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+
+  /* sticky, blurred nav */
+  .nav{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;
+       padding:13px clamp(18px,5vw,40px);
+       background:rgba(255,255,255,.72);backdrop-filter:saturate(180%) blur(20px);
+       -webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--line2)}
+  .wordmark{display:flex;align-items:center;gap:9px;font-weight:600;font-size:19px;letter-spacing:-.012em}
+  .wordmark .mark{color:var(--accent);display:inline-flex;align-items:center}
+  .tagline{color:var(--muted);font-size:14px;margin-left:auto}
+
+  main{max-width:var(--maxw);margin:0 auto;padding:0 clamp(18px,5vw,40px) 96px}
+
+  /* hero: open with the thesis */
+  .hero{padding:clamp(48px,8vw,88px) 0 clamp(6px,2vw,14px);max-width:720px}
+  .eyebrow{font-size:14px;font-weight:600;color:var(--accent);margin:0 0 18px}
+  h1{font-size:clamp(2.3rem,5.6vw,3.6rem);line-height:1.06;letter-spacing:-.025em;font-weight:600;margin:0 0 20px}
+  .lede{font-size:clamp(1.08rem,2vw,1.28rem);line-height:1.45;color:var(--ink2);margin:0;max-width:62ch;font-weight:400}
+
+  .panel{background:var(--sub);border-radius:18px;padding:clamp(18px,2.6vw,26px);margin-top:20px}
+  label.h{display:block;font-size:12px;letter-spacing:.02em;color:var(--muted);font-weight:600;margin-bottom:12px}
+  textarea{width:100%;min-height:120px;resize:vertical;background:var(--bg);color:var(--ink);
+    border:1px solid var(--line);border-radius:12px;padding:14px;
+    font-family:var(--mono);font-size:15px;line-height:1.6;transition:border-color .15s ease,box-shadow .15s ease}
+  textarea:hover{border-color:var(--muted)}
+  textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-tint)}
+
   /* the signature: the live token strip */
-  .strip{display:flex;flex-wrap:wrap;gap:3px;line-height:1.9}
-  .tok{position:relative;padding:2px 1px;border-radius:3px;
-    background:rgba(244,162,89,.14);box-shadow:inset 0 -2px 0 rgba(244,162,89,.5);
-    white-space:pre;cursor:default}
-  .tok:nth-child(2n){background:rgba(107,208,196,.13);box-shadow:inset 0 -2px 0 rgba(107,208,196,.5)}
-  .tok:hover{background:var(--signal);color:#0c1626;box-shadow:none}
-  .tok .ws{opacity:.35}
-  .tok .tip{display:none;position:absolute;left:0;bottom:calc(100% + 6px);z-index:5;
-    background:#05213a;border:1px solid var(--signal);color:var(--paper);
-    padding:5px 8px;border-radius:6px;white-space:nowrap;font-size:12px;
-    box-shadow:0 6px 20px rgba(0,0,0,.45)}
+  .strip{display:flex;flex-wrap:wrap;gap:4px;line-height:2;font-family:var(--mono);font-size:15px}
+  .tok{position:relative;padding:3px 3px;border-radius:5px;font-family:var(--mono);
+    background:var(--accent-tint);box-shadow:inset 0 -2px 0 rgba(0,113,227,.45);
+    white-space:pre;cursor:default;transition:background .1s ease}
+  .tok:nth-child(2n){background:rgba(29,29,31,.055);box-shadow:inset 0 -2px 0 rgba(29,29,31,.26)}
+  .tok:hover{background:var(--accent);color:#fff;box-shadow:none}
+  .tok .ws{color:var(--muted)}
+  .tok:hover .ws{color:rgba(255,255,255,.75)}
+  .tok .tip{display:none;position:absolute;left:0;bottom:calc(100% + 7px);z-index:5;
+    background:var(--ink);border:1px solid var(--ink);color:#fff;
+    padding:6px 9px;border-radius:8px;white-space:nowrap;font-size:12px;font-family:var(--mono);
+    box-shadow:0 8px 24px rgba(0,0,0,.18)}
   .tok:hover .tip{display:block}
-  .stats{display:flex;flex-wrap:wrap;gap:22px;margin-top:6px}
-  .stat .n{font-size:26px;font-weight:700;color:#fff}
-  .stat .n.sig{color:var(--signal)}
-  .stat .l{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8fa6c2}
-  table{border-collapse:collapse;width:100%;margin-top:4px;font-size:13px}
-  td,th{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line)}
-  th{color:#8fa6c2;font-weight:600;font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+  .note{color:var(--muted);font-size:13px;margin-top:12px;line-height:1.5}
+
+  /* counts: hairline-divided stat grid */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;margin-top:2px;
+    background:var(--line2);border:1px solid var(--line2);border-radius:14px;overflow:hidden}
+  .stat{background:var(--bg);padding:18px 20px}
+  .stat .n{font-size:clamp(24px,3.4vw,30px);font-weight:600;font-family:var(--sans);letter-spacing:-.02em;color:var(--ink)}
+  .stat .n.accent{color:var(--accent)}
+  .stat .l{font-size:12px;color:var(--muted);margin-top:6px;font-weight:500}
+
+  table{border-collapse:collapse;width:100%;margin-top:2px;font-size:14px;font-family:var(--mono)}
+  td,th{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line2)}
+  tr:last-child td{border-bottom:none}
+  th{color:var(--muted);font-weight:600;font-size:11px;letter-spacing:.04em;text-transform:uppercase;font-family:var(--sans)}
   td.r,th.r{text-align:right}
-  .note{color:#7f97b4;font-size:12px;margin-top:10px}
-  .foot{max-width:960px;margin:26px auto 0;color:#6f88a6;font-size:12px;
-    border-top:1px solid var(--line);padding-top:14px}
-  @media (max-width:560px){
-    body{padding:0 14px 60px} h1{font-size:24px}
-    .stats{gap:16px} .stat .n{font-size:22px}
+
+  .foot{color:var(--muted);font-size:13px;margin-top:28px;padding-top:24px;
+    border-top:1px solid var(--line2);line-height:1.65;max-width:74ch}
+
+  @media (max-width:640px){
+    .tagline{display:none}
+    .stats{grid-template-columns:repeat(2,1fr)}
   }
   @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<header>
-  <div class="brand">
-    <h1><span class="c">/</span>cleave</h1>
-    <span class="tag">byte-level BPE · runs entirely in your browser</span>
-  </div>
-  <div class="sub">Type below to watch text cleave into tokens — the integers a
-    language model actually reads. Hover any tile for its id. Nothing is sent
-    anywhere; the whole tokenizer is embedded in this one file.</div>
-</header>
-
+<nav class="nav">
+  <span class="wordmark"><span class="mark"><svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="2" y="3" width="4.6" height="10" rx="1.3"/><rect x="9.4" y="3" width="4.6" height="10" rx="1.3"/></svg></span> cleave</span>
+  <span class="tagline">Byte-level BPE, entirely in your browser</span>
+</nav>
 <main>
+  <section class="hero">
+    <p class="eyebrow">Byte-level BPE tokenizer</p>
+    <h1>See your text the way a model does.</h1>
+    <p class="lede">A language model never reads text: it reads token ids, the integers that byte-pair encoding splits your text into. Type below and watch it cleave into tokens, then hover any tile for its id. Nothing is sent anywhere; the whole tokenizer is embedded in this one file.</p>
+  </section>
+
   <div class="panel">
     <label class="h" for="in">Input text</label>
     <textarea id="in" spellcheck="false">The model reads tokens, not text. café 🚀 {"count": 42}</textarea>
@@ -123,7 +146,7 @@ _TEMPLATE = r"""<!DOCTYPE html>
   <div class="panel">
     <label class="h">Counts</label>
     <div class="stats">
-      <div class="stat"><div class="n sig" id="s_tok">0</div><div class="l">tokens</div></div>
+      <div class="stat"><div class="n accent" id="s_tok">0</div><div class="l">tokens</div></div>
       <div class="stat"><div class="n" id="s_char">0</div><div class="l">characters</div></div>
       <div class="stat"><div class="n" id="s_byte">0</div><div class="l">bytes</div></div>
       <div class="stat"><div class="n" id="s_bpt">0</div><div class="l">bytes / token</div></div>
@@ -136,17 +159,18 @@ _TEMPLATE = r"""<!DOCTYPE html>
       <thead><tr><th>price point</th><th class="r">$ / 1M tokens</th><th class="r">this text</th></tr></thead>
       <tbody id="cost"></tbody>
     </table>
-    <div class="note">Reference numbers only — not live prices, shown to give a
+    <div class="note">Reference numbers only, not live prices, shown to give a
       sense of scale. Cost is just token count × rate.</div>
   </div>
-</main>
 
-<div class="foot">Cleave — a from-scratch byte-level BPE tokenizer. Lossless by
-  construction: decode(encode(text)) returns text exactly, for any Unicode.</div>
+  <footer class="foot">Cleave is a from-scratch byte-level BPE tokenizer. Lossless by
+    construction: decode(encode(text)) returns the text exactly, for any Unicode.</footer>
+</main>
 
 <script>
 const DATA = /*__DATA__*/;
 const PRICES = [["budget", 0.15], ["mid", 3.00], ["frontier", 15.00]];
+const CHECK = '<svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;margin-right:4px"><path d="M2.5 7.5 6 11l5.5-7.5"/></svg>';
 
 // ---- rebuild vocab (id -> byte array) by replaying merges in id order ----
 const vocab = {};
@@ -244,8 +268,8 @@ function render(){
   const lossless = dec.decode(back) === text;
   document.getElementById("legend").innerHTML =
     ids.length + " tokens · alternating colors mark boundaries · " +
-    (lossless ? "<span style='color:var(--ok)'>✓ round-trips losslessly</span>"
-              : "<span style='color:#f2a'>round-trip mismatch</span>");
+    (lossless ? "<span style='color:var(--good)'>" + CHECK + "round-trips losslessly</span>"
+              : "<span style='color:var(--bad)'>round-trip mismatch</span>");
 }
 function set(id,v){ document.getElementById(id).textContent = v; }
 function escapeHtml(s){ return s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
