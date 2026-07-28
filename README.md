@@ -13,7 +13,7 @@ file that tokenizes live in the browser with no server.
 
 ![Python](https://img.shields.io/badge/python-3.9%2B-blue)
 ![Dependencies](https://img.shields.io/badge/dependencies-none%20(stdlib)-brightgreen)
-![Tests](https://img.shields.io/badge/tests-15%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-25%20passing-brightgreen)
 ![Round-trip](https://img.shields.io/badge/round--trip-lossless-brightgreen)
 
 ---
