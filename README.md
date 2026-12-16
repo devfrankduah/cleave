@@ -11,7 +11,7 @@ library. It trains on any text, encodes and decodes with a **provably lossless
 round-trip** on arbitrary Unicode, and exports to a single self-contained HTML
 file that tokenizes live in the browser with no server.
 
-![Python](https://img.shields.io/badge/python-3.9%2B-blue)
+![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![Dependencies](https://img.shields.io/badge/dependencies-none%20(stdlib)-brightgreen)
 ![Tests](https://img.shields.io/badge/tests-25%20passing-brightgreen)
 ![Round-trip](https://img.shields.io/badge/round--trip-lossless-brightgreen)
