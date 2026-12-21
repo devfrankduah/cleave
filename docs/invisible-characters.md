@@ -7,8 +7,8 @@ different tokens from the text they imitate. That's the right behavior for a
 lossless tokenizer, and it's also why a prompt with hidden characters can act
 differently from the prompt you see.
 
-Every count below comes from the demo tokenizer: `BPETokenizer()` trained on
-`SAMPLE_CORPUS` with `vocab_size=512`, the one `python -m cleave.demo` builds.
+Every count below comes from `BPETokenizer()` trained on `SAMPLE_CORPUS`, the
+built-in corpus, with `vocab_size=512` and no special tokens.
 
 | Text (escaped)            | What it hides                 | Tokens | Pre-tokenizer pieces              |
 | ------------------------- | ----------------------------- | ------ | --------------------------------- |

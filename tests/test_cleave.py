@@ -91,8 +91,8 @@ def test_roundtrip_on_random_bytes_as_text():
 # --------------------------------------------------------------------------
 # Round-trip on text that looks different from what it is. Every case is
 # written with escapes so the test file itself shows what's hidden. The
-# tokenizer is the demo one (SAMPLE_CORPUS, vocab 512), the same one
-# docs/invisible-characters.md describes.
+# tokenizer is trained on SAMPLE_CORPUS with vocab 512 and no special tokens,
+# the same setup docs/invisible-characters.md measures.
 # --------------------------------------------------------------------------
 
 _DEMO_TOK = None
