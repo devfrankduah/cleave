@@ -8,7 +8,11 @@ property that makes byte-level BPE trustworthy, and the analogue of the gradient
 checks in the sibling projects.
 """
 
+import json
 import os
+import re
+import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -544,6 +548,56 @@ def test_build_html_smoke():
           html.startswith("<!DOCTYPE html>"))
     check("build_html substitutes the data placeholder",
           "/*__DATA__*/" not in html)
+
+
+def _skip(reason):
+    """Skip visibly: through pytest when it's the runner, else print SKIP."""
+    if "pytest" in sys.modules:
+        import pytest
+        pytest.skip(reason)
+    print(f"SKIP  {reason}")
+
+
+def test_exported_js_encoder_matches_python():
+    # The exported page re-implements encode() in JavaScript. Run that code
+    # under node and compare its ids with the Python encoder's. The probes put
+    # every character Python's \s matches, plus U+FEFF (which JavaScript's \s
+    # matches and Python's doesn't), where a different split changes the ids.
+    node = shutil.which("node")
+    if node is None:
+        _skip("node is not installed, so the exported JS can't be run")
+        return
+    tok = BPETokenizer(special_tokens=["<|endoftext|>"])
+    tok.train(SAMPLE_CORPUS, vocab_size=512)
+    html = build_html(tok)
+    marker = "// ---- render ----"
+    check("exported page has the encoder before its render code", marker in html)
+    script = html.split("<script>", 1)[1].split(marker, 1)[0]
+
+    whitespace = [chr(c) for c in range(0x3001) if re.match(r"\s", chr(c))]
+    probes = []
+    for w in whitespace + ["\ufeff"]:
+        probes += [f"x{w} word", f"!{w}?", f"{w} word", f"a{w}{w}b"]
+    probes += [
+        "the cat sat on the mat", "caf\u00e9 cafe\u0301", "pass\u200bword",
+        "p\u0430yp\u0430l", "\U0001f469\u200d\U0001f469\u200d\U0001f467 1\ufe0f\u20e3",
+        "hello \u043c\u0438\u0440 \u4e16\u754c", "<|endoftext|> after a special",
+        "don't we'll they're", "", "   ",
+    ]
+
+    path = os.path.join(tempfile.mkdtemp(), "encode.js")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(script)
+        f.write("\nconst cases = JSON.parse(require('fs').readFileSync(0, 'utf8'));\n"
+                "process.stdout.write(JSON.stringify(cases.map(encode)));\n")
+    run = subprocess.run([node, path], input=json.dumps(probes), capture_output=True,
+                         text=True, encoding="utf-8", timeout=60, check=True)
+    js_ids = json.loads(run.stdout)
+    mismatched = [p for p, ids in zip(probes, js_ids) if ids != tok.encode(p)]
+    for p in mismatched:
+        print(f"    JS and Python ids differ on {p!r}")
+    check(f"exported JS encoder gives Python's ids on all {len(probes)} probes",
+          len(js_ids) == len(probes) and not mismatched)
 
 
 if __name__ == "__main__":

@@ -183,7 +183,12 @@ const specialById = {};
 for (const [s,i] of Object.entries(DATA.specials)) specialById[i] = s;
 
 // ---- pre-tokenizer: a JS port of the Python regex (unicode-aware) ----
-const PAT = /'(?:[sdmt]|ll|ve|re)| ?[\p{L}\p{N}_]+| ?[^\s\p{L}\p{N}_]+|\s+/gu;
+// Whitespace is spelled out to match Python's \s exactly. JavaScript's \s also
+// matches U+FEFF and misses U+001C to U+001F and U+0085, which would cut text
+// into different pieces, and so different ids, than the Python encoder.
+const WS = "\\t\\n\\v\\f\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
+const PAT = new RegExp("'(?:[sdmt]|ll|ve|re)| ?[\\p{L}\\p{N}_]+| ?[^" + WS +
+                       "\\p{L}\\p{N}_]+|[" + WS + "]+", "gu");
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
