@@ -1,99 +1,103 @@
 # Cleave
 
 [![CI](https://github.com/devfrankduah/cleave/actions/workflows/ci.yml/badge.svg)](https://github.com/devfrankduah/cleave/actions/workflows/ci.yml)
-
-**A byte-level BPE tokenizer, built from scratch in pure Python — the layer that
-turns text into the integers a language model actually reads, and back again
-without losing a single byte.**
-
-No dependencies. Not NumPy, not `tokenizers`, not `tiktoken` — just the standard
-library. It trains on any text, encodes and decodes with a **provably lossless
-round-trip** on arbitrary Unicode, and exports to a single self-contained HTML
-file that tokenizes live in the browser with no server.
-
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
-![Dependencies](https://img.shields.io/badge/dependencies-none%20(stdlib)-brightgreen)
-![Tests](https://img.shields.io/badge/tests-25%20passing-brightgreen)
-![Round-trip](https://img.shields.io/badge/round--trip-lossless-brightgreen)
+![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
+![License](https://img.shields.io/badge/license-MIT-blue)
 
----
+A byte-level BPE tokenizer written from scratch in Python, using only the
+standard library. It trains on any text, turns text into token ids and back
+without losing a byte, and exports to a single HTML file that tokenizes in the
+browser with no server.
 
-## Why this exists
+I built it as the tokenizer layer for
+[glassbox](https://github.com/devfrankduah/glassbox), my NumPy transformer,
+which still reads one character at a time.
 
-Glassbox, Forge, and Crucible all run on toy character-level input. Real models
-don't: they run on tokens. Cleave is the missing layer, so the set now covers the
-whole lifecycle of working with a language model, every piece built by hand with
-no frameworks:
-
-- **Cleave** — turn text into tokens (this project).
-- **Glassbox** — the transformer that consumes them, from scratch.
-- **Forge** — adapt that model efficiently (LoRA / DoRA).
-- **Crucible** — test what you build (honest eval + red-teaming).
-
-Each stands alone — no shared imports — so any one can be demoed on its own.
-
-## What it does
+## Quick start
 
 ```bash
-python -m cleave.demo          # train on the built-in corpus, see it tokenize
-python -m cleave.export_html   # write a self-contained browser tokenizer (static)
-python tests/test_cleave.py    # the test suite
+python -m cleave.demo          # train on the built-in corpus and tokenize a sample
+python -m cleave.export_html   # write cleave_tokenizer.html, a static browser tokenizer
+python tests/test_cleave.py    # run the tests (or: python -m pytest tests -q)
 ```
 
 ```python
 from cleave import BPETokenizer
+from cleave.corpus import SAMPLE_CORPUS
+
 tok = BPETokenizer()
-tok.train(open("corpus.txt").read(), vocab_size=1024)
+tok.train(SAMPLE_CORPUS, vocab_size=512)
 
 ids = tok.encode("hello 🌍 café 日本")
-text = tok.decode(ids)
-assert text == "hello 🌍 café 日本"      # always holds, by construction
+assert tok.decode(ids) == "hello 🌍 café 日本"
 ```
 
-## The idea, briefly
+## What it guarantees, and the test behind each claim
 
-Byte-Pair Encoding starts from the 256 raw byte values and repeatedly fuses the
-most frequent adjacent pair into a new token. Frequent chunks (`the`, ` and`,
-`ing`) collapse to single tokens; anything rare or unseen still decomposes into
-smaller known pieces, down to individual bytes if needed. That's how modern LLMs
-tokenize.
+All tests are in `tests/test_cleave.py`.
 
-**The byte-level part is the point.** Cleave does BPE over UTF-8 *bytes*, not
-characters. Every possible input — any language, emoji, even a corrupt file — is
-just bytes in 0..255, and all 256 are base tokens. So there is no "unknown
-character," and decoding is exact:
+| Claim | Test |
+| ----- | ---- |
+| `decode(encode(text)) == text` for any valid Unicode text | `test_roundtrip_is_lossless`, `test_roundtrip_on_random_bytes_as_text`, `test_encode_decode_identity_stress` |
+| That includes zero-width characters, lookalike letters, emoji sequences, combining marks and mixed scripts | `test_roundtrip_zero_width_characters`, `test_roundtrip_lookalike_letters`, `test_roundtrip_emoji`, `test_roundtrip_combining_marks`, `test_roundtrip_mixed_scripts` |
+| A lone surrogate, which isn't valid Unicode, raises `UnicodeEncodeError` instead of being guessed at | `test_lone_surrogate_is_rejected` |
+| The exported page's JavaScript encoder gives the same ids as the Python one | `test_exported_js_encoder_matches_python` (runs the page's code under node) |
+| The most frequent pair is merged first, and training is deterministic | `test_known_merge_happens`, `test_training_is_deterministic` |
+| More merges give fewer tokens, and in-domain text compresses to over 1.5 bytes per token | `test_more_merges_means_fewer_tokens`, `test_bpe_actually_compresses` |
+| A special token is always one id, and text containing special tokens round-trips | `test_special_tokens_not_split`, `test_special_tokens_roundtrip`, `test_overlapping_specials_prefer_longest` |
+| A saved and reloaded tokenizer gives identical ids | `test_save_load_roundtrip`, `test_save_load_no_merges_restores_state` |
+| Decoding an id the tokenizer never made raises a `ValueError` that names it | `test_decode_out_of_range_id_raises_valueerror` |
 
-```
-decode(encode(text)) == text        # for ANY string, always
-```
+There are no runtime dependencies: `dependencies = []` in `pyproject.toml`,
+and CI installs nothing but pytest and coverage.
 
-That lossless round-trip is Cleave's core correctness property — the analogue of
-the gradient checks in the sibling projects — and the tests hammer it with emoji,
-CJK, Cyrillic, accents, control bytes, and mixtures of all of them.
+## How it works
 
-## What's in it
+BPE starts from the 256 possible byte values and repeatedly merges the most
+frequent adjacent pair into a new token. Common chunks like ` the` and `ing`
+end up as one token each, and anything rare falls back to smaller pieces,
+down to single bytes. Because every string is UTF-8 bytes and every byte is
+already a token, there's no "unknown" token and decoding is exact.
 
-- `bpe.py` — the tokenizer: training (the merge loop), `encode`, `decode`,
-  special tokens, JSON save/load. Fully commented.
-- `analyze.py` — the practical layer: token counts, compression ratio,
-  illustrative cost estimation, per-token breakdown, and a merge-tree explainer
-  (“why is this one token”).
-- `export_html.py` — bundles a trained tokenizer into one HTML file that runs the
-  same encoder client-side. The exported JavaScript is verified to produce
-  byte-identical token ids to the Python encoder.
-- `demo.py`, `corpus.py`, `tests/`.
+[docs/concepts/bpe.md](docs/concepts/bpe.md) walks through training,
+encoding, pre-tokenization and special tokens with a worked example.
+[docs/invisible-characters.md](docs/invisible-characters.md) shows how
+zero-width characters, lookalike letters and combining marks tokenize, with
+measured token counts.
 
-## Honest limitations
+## Files
 
-- **Simplified pre-tokenization.** The real GPT-2 split pattern needs the
-  third-party `regex` module (for `\p{L}`); Cleave uses a faithful stdlib-only
-  approximation. It tiles the input exactly, so it never affects losslessness,
-  but the exact word/space boundaries can differ from GPT-2's.
-- **Training is the simple O(N·V) algorithm** — recount pairs each merge. Great
-  for learning and for corpora up to a few MB; a production tokenizer uses
-  incremental counts and is far faster. The mechanism is identical; only the
-  bookkeeping is naive.
-- **Small vocabularies / corpora** here are for demonstration. Point it at a
-  large corpus with a bigger `vocab_size` for a more useful tokenizer.
-- **Cost figures are illustrative**, not live prices — they exist to show scale
-  (cost = tokens × rate), not to quote any provider.
+| File | What it does |
+| ---- | ------------ |
+| `cleave/bpe.py` | the tokenizer: training, `encode`, `decode`, special tokens, JSON save and load |
+| `cleave/analyze.py` | token counts, compression ratio, per-token breakdown, cost estimates, and `explain_token`, which shows the merges behind an id |
+| `cleave/export_html.py` | bundles a trained tokenizer into one HTML file that encodes in the browser |
+| `cleave/corpus.py` | a small built-in training corpus with several scripts in it |
+| `cleave/demo.py` | trains on that corpus and prints merges, a tokenized sample and a merge tree |
+
+## Limitations
+
+- **Simplified pre-tokenization.** GPT-2's split pattern needs the
+  third-party `regex` module. Cleave uses an approximation built on the
+  standard `re`. It never affects the round-trip, since the pieces always
+  join back to the input, but its word and space boundaries can differ from
+  GPT-2's.
+- **Slow training.** Each merge recounts every pair in the corpus. On my
+  laptop, 256 merges take 0.5 s on 21 KB and 2.5 s on 103 KB, and the time
+  grows with corpus size times the number of merges. A multi-megabyte corpus
+  takes minutes. Production tokenizers update the counts incrementally.
+- **No normalization.** The one-code-point and two-code-point spellings of
+  `é` encode differently. That's what keeps the round-trip exact; normalize
+  before encoding if you want them treated alike.
+- **The browser page uses the browser's Unicode tables.** Its encoder matches
+  Python's on the tested inputs, but a browser with a newer Unicode version
+  knows letters Python doesn't. Node 24 (Unicode 17.0) treats 9,039 code
+  points as letters that Python 3.13 (Unicode 15.1) doesn't, and text that
+  uses them can split differently.
+- **Cost figures are illustrative.** `cost_estimate` multiplies the token
+  count by reference rates to show scale. They aren't live prices.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
