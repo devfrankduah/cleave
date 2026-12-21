@@ -164,7 +164,7 @@ _TEMPLATE = r"""<!DOCTYPE html>
   </div>
 
   <footer class="foot">Cleave is a from-scratch byte-level BPE tokenizer. Lossless by
-    construction: decode(encode(text)) returns the text exactly, for any Unicode.</footer>
+    construction: decode(encode(text)) returns the text exactly, for any valid Unicode text.</footer>
 </main>
 
 <script>
