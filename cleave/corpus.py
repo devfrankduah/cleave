@@ -1,5 +1,5 @@
 """
-corpus.py -- a small, self-contained training corpus so Cleave works out of the
+corpus.py: a small, self-contained training corpus so Cleave works out of the
 box with nothing to download. It mixes prose, code-ish text, punctuation, and a
 little non-English so the learned merges are reasonably varied. Swap in your own
 text for a real tokenizer; this is just enough to demo the mechanics.

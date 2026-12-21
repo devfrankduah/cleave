@@ -1,5 +1,5 @@
 """
-demo.py -- train a tokenizer on the built-in corpus and show what it does.
+demo.py: train a tokenizer on the built-in corpus and show what it does.
 
     python -m cleave.demo
 

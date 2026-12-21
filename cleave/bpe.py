@@ -1,5 +1,5 @@
 """
-bpe.py -- byte-level Byte-Pair Encoding, from scratch, pure standard library.
+bpe.py: byte-level Byte-Pair Encoding, from scratch, pure standard library.
 
 WHAT A TOKENIZER DOES, AND WHY BPE WON
 --------------------------------------
@@ -15,8 +15,8 @@ way down to individual bytes if need be. That's why essentially every modern LLM
 
 THE BYTE-LEVEL TRICK (the part most toy versions get wrong)
 -----------------------------------------------------------
-We do BPE over UTF-8 *bytes*, not characters. Every possible input -- English,
-Chinese, emoji, a corrupted file -- is just a sequence of bytes in 0..255, and
+We do BPE over UTF-8 *bytes*, not characters. Every possible input (English,
+Chinese, emoji, a corrupted file) is just a sequence of bytes in 0..255, and
 all 256 of those are base tokens. So there is no such thing as an "unknown
 character": anything encodes, and decoding is exact. `decode(encode(text))`
 returns `text` byte-for-byte, always. That lossless round-trip is the core
@@ -30,7 +30,7 @@ inside sensible units (a word, a run of spaces, a run of punctuation) and never,
 say, glue the end of one word to the start of the next across a space. This
 mirrors what GPT-2 does; ours is a simplified, dependency-free version of that
 pattern (the real one needs the third-party `regex` module for \\p{L}). It's a
-faithful approximation, and -- importantly -- it never affects losslessness,
+faithful approximation, and it never affects losslessness,
 because the chunks are contiguous and concatenate back to the exact input.
 """
 
@@ -78,12 +78,12 @@ class BPETokenizer:
     """A byte-level BPE tokenizer: train on a corpus, then encode/decode.
 
     State after training:
-      merges: dict {(id_a, id_b): new_id}  -- learned merges, in creation order
-              (the new_id doubles as the priority: lower id = learned earlier =
-              applied first during encoding).
-      vocab:  dict {id: bytes}             -- what each token id expands to.
-      specials: dict {str: id}             -- optional reserved whole-string
-              tokens (e.g. "<|endoftext|>") that never get split or merged.
+      merges    {(id_a, id_b): new_id}, the learned merges in creation order.
+                The new_id doubles as the priority: lower id = learned earlier =
+                applied first during encoding.
+      vocab     {id: bytes}, what each token id expands to.
+      specials  {str: id}, optional reserved whole-string tokens (e.g.
+                "<|endoftext|>") that never get split or merged.
     """
 
     def __init__(self, special_tokens=None):
@@ -224,7 +224,7 @@ class BPETokenizer:
         return self.vocab[token_id].decode("utf-8", errors="replace")
 
     def token_bytes(self, token_id):
-        """Raw bytes a token expands to -- exactly what decode() emits for this id.
+        """Raw bytes a token expands to: exactly what decode() emits for this id.
         Its length is the token's TRUE byte size, independent of how token_str
         renders it (a single raw byte like 0x80 shows as the 3-byte U+FFFD glyph
         but is still one byte here)."""
@@ -234,7 +234,7 @@ class BPETokenizer:
         return self.vocab[token_id]
 
     def compression_ratio(self, text):
-        """Bytes per token -- how much the tokenizer compresses this text.
+        """Bytes per token: how much the tokenizer compresses this text.
         Higher is better (fewer tokens for the same content)."""
         n_bytes = len(text.encode("utf-8"))
         n_tokens = len(self.encode(text))

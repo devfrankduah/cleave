@@ -1,4 +1,4 @@
-# Cleave -- byte-level BPE tokenizer from scratch. Pure stdlib, no dependencies.
+# Cleave: byte-level BPE tokenizer from scratch. Pure stdlib, no dependencies.
 PY ?= python3
 
 .PHONY: demo html test clean

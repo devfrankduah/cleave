@@ -1,5 +1,5 @@
 """
-analyze.py -- the practical layer on top of the tokenizer.
+analyze.py: the practical layer on top of the tokenizer.
 
 These are the things you actually reach for a tokenizer tool to do: count tokens,
 see how efficiently text compresses, estimate what a prompt costs across
@@ -11,7 +11,7 @@ from __future__ import annotations
 
 
 def token_breakdown(tok, text):
-    """Return a list of {id, text, bytes} for each token, in order -- the data a
+    """Return a list of {id, text, bytes} for each token, in order: the data a
     UI needs to render colored token segmentation."""
     out = []
     for tid in tok.encode(text):
@@ -20,7 +20,7 @@ def token_breakdown(tok, text):
             "text": tok.token_str(tid),
             # TRUE raw byte length of the token, not the byte length of its
             # display string. A sub-character token (e.g. the raw byte 0x80)
-            # renders as U+FFFD -- 3 UTF-8 bytes -- but is really 1 byte.
+            # renders as U+FFFD (3 UTF-8 bytes) but is really 1 byte.
             "bytes": len(tok.token_bytes(tid)),
         })
     return out

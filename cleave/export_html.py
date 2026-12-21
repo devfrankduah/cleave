@@ -1,5 +1,5 @@
 """
-export_html.py -- turn a trained tokenizer into ONE self-contained HTML file
+export_html.py: turn a trained tokenizer into ONE self-contained HTML file
 that tokenizes live in the browser, with no server and no dependencies.
 
     python -m cleave.export_html            # trains on the built-in corpus

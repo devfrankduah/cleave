@@ -3,7 +3,7 @@ Tests for Cleave's byte-level BPE. Pure stdlib, no test framework needed:
 
     python tests/test_cleave.py
 
-The headline test is round-trip losslessness on adversarial Unicode -- that's the
+The headline test is round-trip losslessness on adversarial Unicode. That's the
 property that makes byte-level BPE trustworthy, and the analogue of the gradient
 checks in the sibling projects.
 """
@@ -252,7 +252,7 @@ def test_non_utf8_aligned_token_shows_replacement_char():
     check("token_str(0x80) yields the replacement char", shown == "�")
     # BYTE-COUNT SEMANTICS: the reported byte count is the token's TRUE raw byte
     # length (how many underlying bytes the id maps to), independent of how it
-    # renders. token_bytes(0x80) is a single raw byte, so the count is 1 -- even
+    # renders. token_bytes(0x80) is a single raw byte, so the count is 1, even
     # though the U+FFFD display glyph would be 3 UTF-8 bytes. The display still
     # shows "�"; only the COUNT is corrected to the real byte length.
     entry = {"id": 0x80, "text": shown, "bytes": len(tok.token_bytes(0x80))}
@@ -273,7 +273,7 @@ def test_decode_replacement_char_guard_on_lone_lead_byte():
 
 def test_decode_out_of_range_id_raises_valueerror():
     # decode() rejects an id it never minted with a CLEAR ValueError that names
-    # the offending id -- not a raw KeyError from the vocab lookup. (This guards
+    # the offending id, not a raw KeyError from the vocab lookup. (This guards
     # bogus *ids*; genuinely undecodable *bytes* still get errors="replace".)
     tok = BPETokenizer()
     tok.train(CORPUS, vocab_size=300)
@@ -368,7 +368,7 @@ def test_cost_estimate_default_and_custom_prices():
     default = analyze.cost_estimate(tok, text)
     check("default cost_estimate uses REFERENCE_PRICES labels",
           set(default.keys()) == set(analyze.REFERENCE_PRICES.keys()))
-    # dollars == n_tokens / 1e6 * rate, rounded to 6dp -- computed, not hardcoded.
+    # dollars == n_tokens / 1e6 * rate, rounded to 6dp: computed, not hardcoded.
     ok_default = all(
         default[label] == round(n_tokens / 1_000_000 * rate, 6)
         for label, rate in analyze.REFERENCE_PRICES.items())

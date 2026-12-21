@@ -1,9 +1,9 @@
 """
-Cleave -- a byte-level BPE tokenizer, built from scratch in pure Python.
+Cleave: a byte-level BPE tokenizer, built from scratch in pure Python.
 
 The tokenizer layer of the LLM stack: turn text into tokens and back, with a
-provably lossless round-trip on any Unicode. Zero dependencies -- not even
-NumPy -- so it deploys anywhere.
+lossless round-trip on any valid Unicode text. Zero dependencies (not even
+NumPy), so it deploys anywhere.
 
     from cleave import BPETokenizer
     tok = BPETokenizer()
