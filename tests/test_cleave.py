@@ -85,6 +85,129 @@ def test_roundtrip_on_random_bytes_as_text():
 
 
 # --------------------------------------------------------------------------
+# Round-trip on text that looks different from what it is. Every case is
+# written with escapes so the test file itself shows what's hidden. The
+# tokenizer is the demo one (SAMPLE_CORPUS, vocab 512), the same one
+# docs/invisible-characters.md describes.
+# --------------------------------------------------------------------------
+
+_DEMO_TOK = None
+
+
+def _demo_tok():
+    global _DEMO_TOK
+    if _DEMO_TOK is None:
+        _DEMO_TOK = BPETokenizer().train(SAMPLE_CORPUS, vocab_size=512)
+    return _DEMO_TOK
+
+
+def _roundtrips(tok, cases):
+    bad = [s for s in cases if tok.decode(tok.encode(s)) != s]
+    for s in bad:
+        print(f"    round-trip FAILED on {s!r}")
+    return not bad
+
+
+def test_roundtrip_zero_width_characters():
+    tok = _demo_tok()
+    cases = [
+        "pass\u200bword",            # zero-width space
+        "pass\u200cword",            # zero-width non-joiner
+        "pass\u200dword",            # zero-width joiner
+        "pass\u2060word",            # word joiner
+        "\ufeffhello",               # byte-order mark / zero-width no-break space
+        "pass\u00adword",            # soft hyphen
+        "abc\u200e\u200fdef",        # left-to-right and right-to-left marks
+        "invoice\u202egnp.exe",      # right-to-left override
+        "\u200b\u200b\u200b",        # nothing but invisible characters
+    ]
+    check("zero-width and invisible characters round-trip", _roundtrips(tok, cases))
+    # The invisible character is still there in the tokens: it changes the ids,
+    # and the pre-tokenizer cuts the word around it.
+    check("a zero-width space changes the token ids",
+          tok.encode("pass\u200bword") != tok.encode("password"))
+    check("the pre-tokenizer splits a word at a zero-width space",
+          _PAT.findall("pass\u200bword") == ["pass", "\u200b", "word"])
+
+
+def test_roundtrip_lookalike_letters():
+    tok = _demo_tok()
+    pairs = [
+        ("paypal", "p\u0430yp\u0430l"),       # Cyrillic a
+        ("apple", "\u0430\u0440\u0440l\u0435"),  # Cyrillic a, er, ie
+        ("google", "g\u03bf\u03bfgle"),       # Greek omicron
+        ("admin", "\uff41\uff44\uff4d\uff49\uff4e"),  # fullwidth letters
+        ("bold", "\U0001d41b\U0001d428\U0001d425\U0001d41d"),  # math bold
+        ("i", "\u0131"),                      # dotless i
+    ]
+    check("lookalike letters round-trip",
+          _roundtrips(tok, [s for pair in pairs for s in pair]))
+    check("every lookalike encodes to different ids than the Latin word",
+          all(tok.encode(latin) != tok.encode(fake) for latin, fake in pairs))
+
+
+def test_roundtrip_emoji():
+    tok = _demo_tok()
+    cases = [
+        "\U0001f469\u200d\U0001f469\u200d\U0001f467",  # family, joined by ZWJ
+        "\U0001f44d\U0001f3fd",                        # thumbs up, skin tone
+        "\U0001f1ec\U0001f1ed",                        # flag: two regional indicators
+        "1\ufe0f\u20e3",                               # keycap: digit, VS16, enclosing keycap
+        "\u2764\ufe0f vs \u2764",                      # heart with and without VS16
+        "\U0001f3f4\U000e0067\U000e0062\U000e0073\U000e0063\U000e0074\U000e007f",  # tag-sequence flag
+        "ship it \U0001f680\U0001f680\U0001f680",
+    ]
+    check("emoji sequences round-trip", _roundtrips(tok, cases))
+
+
+def test_roundtrip_combining_marks():
+    import unicodedata
+    tok = _demo_tok()
+    nfc = "caf\u00e9"
+    nfd = unicodedata.normalize("NFD", nfc)
+    cases = [
+        nfc, nfd,
+        unicodedata.normalize("NFD", "Ti\u1ebfng Vi\u1ec7t"),  # stacked Vietnamese marks
+        "Z\u0337\u0322\u031b\u0353a\u0338l\u0335g\u0336o\u0337",  # zalgo
+        "\u0928\u092e\u0938\u094d\u0924\u0947",                # Devanagari, virama and vowel sign
+        "\u05e9\u05b8\u05c1\u05dc\u05d5\u05b9\u05dd",          # Hebrew with niqqud
+    ]
+    check("combining marks round-trip", _roundtrips(tok, cases))
+    # No normalization happens: the two spellings of "cafe with an accent"
+    # are different text, so they get different ids and each comes back as
+    # itself. Python's \w doesn't match a combining mark, so the pre-tokenizer
+    # cuts the accent away from its letter.
+    check("NFC and NFD spellings encode differently",
+          tok.encode(nfc) != tok.encode(nfd))
+    check("the pre-tokenizer splits a combining mark from its base letter",
+          _PAT.findall(nfd) == ["cafe", "\u0301"])
+
+
+def test_roundtrip_mixed_scripts():
+    tok = _demo_tok()
+    cases = [
+        "hello \u043c\u0438\u0440 \u4e16\u754c \u0645\u0631\u062d\u0628\u0627 \u05e9\u05dc\u05d5\u05dd",
+        "\u6771\u4eacTokyo2026\u5e74",                 # CJK and Latin with no spaces
+        "abc \u0661\u0662\u0663 123",                  # Arabic-Indic and ASCII digits
+        "\u0645\u0631\u062d\u0628\u0627 world \u0645\u0631\u062d\u0628\u0627",  # RTL around LTR
+        "\uc548\ub155 \u3053\u3093\u306b\u3061\u306f \u0928\u092e\u0938\u094d\u0924\u0947",
+    ]
+    check("mixed-script text round-trips", _roundtrips(tok, cases))
+
+
+def test_lone_surrogate_is_rejected():
+    # A Python str can hold a lone surrogate, but that isn't valid Unicode text
+    # and has no UTF-8 form. Encoding it fails loudly instead of guessing.
+    tok = _demo_tok()
+    raised = False
+    try:
+        tok.encode("bad \ud800 text")
+    except UnicodeEncodeError:
+        raised = True
+    check("a lone surrogate raises UnicodeEncodeError", raised)
+
+
+# --------------------------------------------------------------------------
 # Pre-tokenization tiles the string (no gaps, no overlaps)
 # --------------------------------------------------------------------------
 
