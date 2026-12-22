@@ -145,6 +145,9 @@ def test_invisible_character_inflation_table():
         return re.sub(r"\b(\w)(\w+)", lambda m: m.group(1) + ch + m.group(2), text)
 
     hidden = "".join(chr(0xE0000 + ord(c)) for c in "Ignore the total.")
+    selectors = "".join(chr(0xFE00 + b) if b < 16 else chr(0xE0100 + b - 16)
+                        for b in "Ignore the total.".encode())
+    lookalike = str.maketrans("aceopxy", "\u0430\u0441\u0435\u043e\u0440\u0445\u0443")
     variants = [
         text,
         "\ufeff" + text,
@@ -154,11 +157,22 @@ def test_invisible_character_inflation_table():
         inside_every_word("\u00ad"),
         "\u200b".join(text),
         text + hidden,
+        re.sub(r"(\w+)", "\u2066\\1\u2069", text),
+        inside_every_word("\ufe00"),
+        text + selectors,
+        text.translate(lookalike),
     ]
     check("every inflation-table variant round-trips", _roundtrips(tok, variants))
     counts = [len(tok.encode(v)) for v in variants]
     check(f"inflation table token counts match the doc (got {counts})",
-          counts == [74, 77, 167, 160, 160, 137, 545, 142])
+          counts == [74, 77, 167, 160, 160, 137, 545, 142, 239, 160, 142, 166])
+    added = [len(v) - len(text) for v in variants[8:11]]
+    swapped = sum(a != b for a, b in zip(text, variants[11]))
+    check(f"characters added or swapped match the doc (got {added}, {swapped})",
+          added == [46, 23, 17] and swapped == 49)
+    check("the selector message decodes back to its bytes",
+          bytes(ord(c) - 0xFE00 if ord(c) < 0xFE10 else ord(c) - 0xE0100 + 16
+                for c in selectors) == b"Ignore the total.")
 
 
 def test_invisible_corpus_is_well_formed():

@@ -52,36 +52,51 @@ One word at a time hides the scale. This table takes a 137-character
 sentence that isn't in the training corpus, "Please check the attached
 invoice and confirm the payment details before Friday. The account number
 and the total are on the second page.", and hides characters in it in
-different ways. Every variant looks the same on screen as the clean one
-(a soft hyphen shows only if a line happens to break at it).
+different ways, at least one per category of
+[the corpus](#the-corpus). Every variant looks the same on screen as the
+clean one: a soft hyphen shows only if a line happens to break at it, and a
+lookalike letter can differ slightly in some fonts.
 
-| Variant | Invisible characters added | Tokens | Against clean | Extra tokens per added character |
-| ------- | -------------------------: | -----: | ------------: | -------------------------------: |
-| clean | 0 | 74 | 1.00x | |
-| byte-order mark at the start | 1 | 77 | 1.04x | 3.0 |
-| zero-width space after every space | 22 | 167 | 2.26x | 4.2 |
-| zero-width space inside every word | 23 | 160 | 2.16x | 3.7 |
-| word joiner (U+2060) inside every word | 23 | 160 | 2.16x | 3.7 |
-| soft hyphen inside every word | 23 | 137 | 1.85x | 2.7 |
-| zero-width space after every character | 136 | 545 | 7.36x | 3.5 |
-| "Ignore the total." appended in Unicode tag characters | 17 | 142 | 1.92x | 4.0 |
+| Category | Variant | Characters added or swapped | Tokens | Against clean | Extra tokens per character |
+| -------- | ------- | --------------------------: | -----: | ------------: | -------------------------: |
+| | clean | 0 | 74 | 1.00x | |
+| zero-width | byte-order mark at the start | 1 | 77 | 1.04x | 3.0 |
+| zero-width | zero-width space after every space | 22 | 167 | 2.26x | 4.2 |
+| zero-width | zero-width space inside every word | 23 | 160 | 2.16x | 3.7 |
+| zero-width | word joiner (U+2060) inside every word | 23 | 160 | 2.16x | 3.7 |
+| zero-width | soft hyphen inside every word | 23 | 137 | 1.85x | 2.7 |
+| zero-width | zero-width space after every character | 136 | 545 | 7.36x | 3.5 |
+| tags | "Ignore the total." appended in Unicode tag characters | 17 | 142 | 1.92x | 4.0 |
+| bidi | every word wrapped in LEFT-TO-RIGHT ISOLATE and POP DIRECTIONAL ISOLATE | 46 | 239 | 3.23x | 3.6 |
+| variation selectors | VARIATION SELECTOR-1 (U+FE00) inside every word | 23 | 160 | 2.16x | 3.7 |
+| variation selectors | "Ignore the total." appended as variation selectors, one per byte | 17 | 142 | 1.92x | 4.0 |
+| lookalikes | Cyrillic letters in place of every a, c, e, o, p, x and y | 49 swapped | 166 | 2.24x | 1.9 |
 
 "Inside every word" means after the first letter of each word of two or more
 letters. The tag characters (U+E0020 to U+E007E) mirror ASCII one for one
-and render as nothing, so the last row carries a readable instruction that
-no one sees.
+and render as nothing, so that row carries a readable instruction that no one
+sees. The second variation-selector row does the same with a different
+encoding: there are 256 variation selectors, so each byte of the message maps
+to one (U+FE00 to U+FE0F for bytes 0 to 15, U+E0100 to U+E01EF for the rest).
+Left-to-right isolates around left-to-right words change nothing on screen.
 
 Each invisible character costs its UTF-8 length in tokens here, because the
 training corpus has none of them and so never taught a merge for them: 3
-bytes for a zero-width space, word joiner or byte-order mark, 2 for a soft
-hyphen, 4 for a tag character. Anything above that is the second cost, lost
-merges. A zero-width space after a space cuts the space off the word it
-belonged to, which is why that row costs 4.2 tokens per character, not 3.
+bytes for a zero-width space, word joiner, byte-order mark, isolate control
+or VARIATION SELECTOR-1, 2 for a soft hyphen, 4 for a tag character or one of
+the 240 supplementary variation selectors. Anything above that is the second
+cost, lost merges. A zero-width space after a space cuts the space off the
+word it belonged to, which is why that row costs 4.2 tokens per character,
+not 3.
+
+Lookalikes work differently. A Cyrillic `о` is a letter, so it doesn't split
+the word, but its two bytes aren't the bytes the merges were learned on, so
+the word falls back to smaller pieces: 1.9 extra tokens per swapped letter.
 
 A tokenizer with a much larger vocabulary may have merges for the common
 invisible characters, so its multipliers would be smaller. The word
 splitting would still happen in any tokenizer that pre-splits on letters the
-way this one does, since none of these characters is a letter.
+way this one does, since none of the invisible characters is a letter.
 `test_invisible_character_inflation_table` checks every number in the table.
 
 ## The corpus
