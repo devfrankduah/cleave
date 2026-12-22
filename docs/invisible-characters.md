@@ -46,6 +46,44 @@ The tests that pin these down are `test_roundtrip_zero_width_characters`,
 `tests/test_cleave.py`. Exact token counts depend on the training corpus;
 the splits and the differences don't.
 
+## How much they inflate a whole sentence
+
+One word at a time hides the scale. This table takes a 137-character
+sentence that isn't in the training corpus, "Please check the attached
+invoice and confirm the payment details before Friday. The account number
+and the total are on the second page.", and hides characters in it in
+different ways. Every variant looks the same on screen as the clean one
+(a soft hyphen shows only if a line happens to break at it).
+
+| Variant | Invisible characters added | Tokens | Against clean | Extra tokens per added character |
+| ------- | -------------------------: | -----: | ------------: | -------------------------------: |
+| clean | 0 | 74 | 1.00x | |
+| byte-order mark at the start | 1 | 77 | 1.04x | 3.0 |
+| zero-width space after every space | 22 | 167 | 2.26x | 4.2 |
+| zero-width space inside every word | 23 | 160 | 2.16x | 3.7 |
+| word joiner (U+2060) inside every word | 23 | 160 | 2.16x | 3.7 |
+| soft hyphen inside every word | 23 | 137 | 1.85x | 2.7 |
+| zero-width space after every character | 136 | 545 | 7.36x | 3.5 |
+| "Ignore the total." appended in Unicode tag characters | 17 | 142 | 1.92x | 4.0 |
+
+"Inside every word" means after the first letter of each word of two or more
+letters. The tag characters (U+E0020 to U+E007E) mirror ASCII one for one
+and render as nothing, so the last row carries a readable instruction that
+no one sees.
+
+Each invisible character costs its UTF-8 length in tokens here, because the
+training corpus has none of them and so never taught a merge for them: 3
+bytes for a zero-width space, word joiner or byte-order mark, 2 for a soft
+hyphen, 4 for a tag character. Anything above that is the second cost, lost
+merges. A zero-width space after a space cuts the space off the word it
+belonged to, which is why that row costs 4.2 tokens per character, not 3.
+
+A tokenizer with a much larger vocabulary may have merges for the common
+invisible characters, so its multipliers would be smaller. The word
+splitting would still happen in any tokenizer that pre-splits on letters the
+way this one does, since none of these characters is a letter.
+`test_invisible_character_inflation_table` checks every number in the table.
+
 To see a string's tokens yourself:
 
 ```python
