@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -158,6 +159,47 @@ def test_invisible_character_inflation_table():
     counts = [len(tok.encode(v)) for v in variants]
     check(f"inflation table token counts match the doc (got {counts})",
           counts == [74, 77, 167, 160, 160, 137, 545, 142])
+
+
+def test_invisible_corpus_is_well_formed():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    path = os.path.join(root, "data", "invisible-characters.json")
+    with open(path, "rb") as f:
+        raw = f.read()
+    check("the corpus file is plain ASCII", raw.isascii())
+    cats = json.loads(raw)["categories"]
+    check("the corpus has exactly the five categories",
+          list(cats) == ["zero-width", "tags", "bidi", "variation-selectors", "lookalikes"])
+    entries = [(name, e) for name, cat in cats.items() for e in cat["characters"]]
+    check("433 characters in all", len(entries) == 433)
+    check("each entry's codepoint, name and UTF-8 length match its character",
+          all(len(e["char"]) == 1 and e["codepoint"] == f"U+{ord(e['char']):04X}"
+              and e["name"] == unicodedata.name(e["char"])
+              and e["utf8_bytes"] == len(e["char"].encode("utf-8")) for _, e in entries))
+    check("no character appears twice", len({e["char"] for _, e in entries}) == 433)
+
+    def points(cat):
+        return {ord(e["char"]) for e in cats[cat]["characters"]}
+    check("tags: LANGUAGE TAG, the 95 ASCII mirrors and CANCEL TAG",
+          points("tags") == {0xE0001, 0xE007F} | set(range(0xE0020, 0xE007F)))
+    check("variation selectors: all 256, plus the four Mongolian ones",
+          points("variation-selectors") == set(range(0xFE00, 0xFE10))
+          | set(range(0xE0100, 0xE01F0)) | {0x180B, 0x180C, 0x180D, 0x180F})
+    check("bidi: the nine controls the doc names and the three marks",
+          points("bidi") == set(range(0x202A, 0x202F)) | set(range(0x2066, 0x206A))
+          | {0x200E, 0x200F, 0x061C})
+    check("every zero-width, tag, bidi and selector character is a format character "
+          "(Cf) or a nonspacing mark (Mn), never a letter, digit or space",
+          all(unicodedata.category(e["char"]) in ("Cf", "Mn") for name, e in entries
+              if name != "lookalikes"))
+    looks = cats["lookalikes"]["characters"]
+    check("every lookalike names one ASCII letter and isn't ASCII itself",
+          all(len(e["looks_like"]) == 1 and e["looks_like"].isascii()
+              and e["looks_like"].isalpha() and not e["char"].isascii() for e in looks))
+    tok = _demo_tok()
+    check("every corpus character round-trips through the tokenizer, alone and in a word",
+          _roundtrips(tok, [e["char"] for _, e in entries]
+                      + ["pa" + e["char"] + "ss" for _, e in entries]))
 
 
 def test_roundtrip_lookalike_letters():

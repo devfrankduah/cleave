@@ -48,6 +48,7 @@ All tests are in `tests/test_cleave.py`.
 | A special token is always one id, and text containing special tokens round-trips | `test_special_tokens_not_split`, `test_special_tokens_roundtrip`, `test_overlapping_specials_prefer_longest` |
 | A saved and reloaded tokenizer gives identical ids | `test_save_load_roundtrip`, `test_save_load_no_merges_restores_state` |
 | Decoding an id the tokenizer never made raises a `ValueError` that names it | `test_decode_out_of_range_id_raises_valueerror` |
+| The invisible-character corpus has the right names, covers its full ranges, and every character in it round-trips | `test_invisible_corpus_is_well_formed` |
 
 There are no runtime dependencies: `dependencies = []` in `pyproject.toml`,
 and CI installs nothing but pytest and coverage.
@@ -64,7 +65,8 @@ already a token, there's no "unknown" token and decoding is exact.
 encoding, pre-tokenization and special tokens with a worked example.
 [docs/invisible-characters.md](docs/invisible-characters.md) shows how
 zero-width characters, lookalike letters and combining marks tokenize, with
-measured token counts.
+measured token counts, and describes the character corpus in
+[data/invisible-characters.json](data/invisible-characters.json).
 
 ## Files
 
@@ -75,6 +77,7 @@ measured token counts.
 | `cleave/export_html.py` | bundles a trained tokenizer into one HTML file that encodes in the browser |
 | `cleave/corpus.py` | a small built-in training corpus with several scripts in it |
 | `cleave/demo.py` | trains on that corpus and prints merges, a tokenized sample and a merge tree |
+| `data/invisible-characters.json` | 433 characters that hide text or imitate letters, in five categories (zero-width, tags, bidi, variation selectors, lookalikes), as plain-ASCII JSON |
 
 ## Limitations
 

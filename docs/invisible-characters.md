@@ -84,6 +84,35 @@ splitting would still happen in any tokenizer that pre-splits on letters the
 way this one does, since none of these characters is a letter.
 `test_invisible_character_inflation_table` checks every number in the table.
 
+## The corpus
+
+[`data/invisible-characters.json`](../data/invisible-characters.json) lists
+433 characters in five categories:
+
+| Category | Characters | What's in it |
+| -------- | ---------: | ------------ |
+| `zero-width` | 12 | zero-width space, non-joiner and joiner, word joiner, byte-order mark, soft hyphen, Mongolian vowel separator, the four invisible math operators, combining grapheme joiner |
+| `tags` | 97 | LANGUAGE TAG, the 95 tags that mirror printable ASCII, CANCEL TAG |
+| `bidi` | 12 | embeddings, overrides, isolates, the two pops, and the three marks (LRM, RLM, ALM), each with a `kind` |
+| `variation-selectors` | 260 | all 256 variation selectors and the four Mongolian free variation selectors |
+| `lookalikes` | 52 | Cyrillic, Greek, full-width and other letters, each with the ASCII letter it `looks_like` |
+
+Each entry has `codepoint`, `char`, `name` (the Unicode name) and
+`utf8_bytes`. The file is plain ASCII, with every character written as a
+JSON escape, so opening it can't hide anything. The lookalike list is a
+starting set, not an exhaustive one: Unicode's confusables data has
+thousands more. `test_invisible_corpus_is_well_formed` checks every name
+against Python's `unicodedata`, checks that each category covers its full
+ranges, and round-trips every character through the tokenizer.
+
+```python
+import json
+
+corpus = json.load(open("data/invisible-characters.json"))
+hidden = {e["char"] for cat in ("zero-width", "tags", "bidi", "variation-selectors")
+          for e in corpus["categories"][cat]["characters"]}
+```
+
 To see a string's tokens yourself:
 
 ```python
