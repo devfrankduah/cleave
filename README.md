@@ -40,7 +40,7 @@ All tests are in `tests/test_cleave.py`.
 
 | Claim | Test |
 | ----- | ---- |
-| `decode(encode(text)) == text` for any valid Unicode text, including 500 seeded strings of random code points from all 17 planes | `test_roundtrip_is_lossless`, `test_roundtrip_on_random_bytes_as_text`, `test_roundtrip_on_random_code_points`, `test_encode_decode_identity_stress` |
+| `decode(encode(text)) == text` for any valid Unicode text, including 500 seeded strings of random code points, half of them drawn from all 17 planes | `test_roundtrip_is_lossless`, `test_roundtrip_on_random_bytes_as_text`, `test_roundtrip_on_random_code_points`, `test_encode_decode_identity_stress` |
 | That includes zero-width characters, lookalike letters, emoji sequences, combining marks and mixed scripts | `test_roundtrip_zero_width_characters`, `test_roundtrip_lookalike_letters`, `test_roundtrip_emoji`, `test_roundtrip_combining_marks`, `test_roundtrip_mixed_scripts` |
 | A lone surrogate, which isn't valid Unicode, raises `UnicodeEncodeError` instead of being guessed at | `test_lone_surrogate_is_rejected` |
 | The exported page's JavaScript encoder gives the same ids as the Python one | `test_exported_js_encoder_matches_python` (runs the page's code under node) |
