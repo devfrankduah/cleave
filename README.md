@@ -12,7 +12,8 @@ browser with no server.
 
 I built it as the tokenizer layer for
 [glassbox](https://github.com/devfrankduah/glassbox), my NumPy transformer,
-which still reads one character at a time.
+which tokenizes with a vendored copy of it through `BPEDataset` (characters
+are still its default).
 
 ## Quick start
 
@@ -44,11 +45,12 @@ All tests are in `tests/test_cleave.py`.
 | A lone surrogate, which isn't valid Unicode, raises `UnicodeEncodeError` instead of being guessed at | `test_lone_surrogate_is_rejected` |
 | The exported page's JavaScript encoder gives the same ids as the Python one | `test_exported_js_encoder_matches_python` (runs the page's code under node) |
 | The most frequent pair is merged first, and training is deterministic | `test_known_merge_happens`, `test_training_is_deterministic` |
-| More merges give fewer tokens, and in-domain text compresses to over 1.5 bytes per token | `test_more_merges_means_fewer_tokens`, `test_bpe_actually_compresses` |
+| More merges never give more tokens, and in-domain text compresses to over 1.5 bytes per token | `test_more_merges_means_fewer_tokens`, `test_bpe_actually_compresses` |
 | A special token is always one id, and text containing special tokens round-trips | `test_special_tokens_not_split`, `test_special_tokens_roundtrip`, `test_overlapping_specials_prefer_longest` |
 | A saved and reloaded tokenizer gives identical ids | `test_save_load_roundtrip`, `test_save_load_no_merges_restores_state` |
 | Decoding an id the tokenizer never made raises a `ValueError` that names it | `test_decode_out_of_range_id_raises_valueerror` |
 | The invisible-character corpus has the right names, covers its full ranges, and every character in it round-trips | `test_invisible_corpus_is_well_formed` |
+| The token counts in the inflation table in docs/invisible-characters.md are what the tokenizer gives, and every variant in it round-trips | `test_invisible_character_inflation_table` |
 
 There are no runtime dependencies: `dependencies = []` in `pyproject.toml`,
 and CI installs nothing but pytest and coverage.
@@ -78,6 +80,10 @@ measured token counts, and describes the character corpus in
 | `cleave/corpus.py` | a small built-in training corpus with several scripts in it |
 | `cleave/demo.py` | trains on that corpus and prints merges, a tokenized sample and a merge tree |
 | `data/invisible-characters.json` | 433 characters that hide text or imitate letters, in five categories (zero-width, tags, bidi, variation selectors, lookalikes), as plain-ASCII JSON |
+| `docs/concepts/bpe.md` | how BPE training, encoding, pre-tokenization and special tokens work, with a worked example |
+| `docs/invisible-characters.md` | how zero-width characters, lookalike letters and combining marks tokenize, with measured token counts |
+| `tests/test_cleave.py` | every test the claims table names; runs with or without pytest |
+| `Makefile` | `make demo`, `make html`, `make test` and `make clean` |
 
 ## Limitations
 
@@ -96,8 +102,8 @@ measured token counts, and describes the character corpus in
 - **The browser page uses the browser's Unicode tables.** Its encoder matches
   Python's on the tested inputs, but a browser with a newer Unicode version
   knows letters Python doesn't. Node 24 (Unicode 17.0) treats 9,039 code
-  points as letters that Python 3.13 (Unicode 15.1) doesn't, and text that
-  uses them can split differently.
+  points as letters or numbers that Python 3.13 (Unicode 15.1) doesn't, and
+  text that uses them can split differently.
 - **Cost figures are illustrative.** `cost_estimate` multiplies the token
   count by reference rates to show scale. They aren't live prices.
 
