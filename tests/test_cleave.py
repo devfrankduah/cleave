@@ -392,6 +392,23 @@ def test_more_merges_means_fewer_tokens():
     probe = "she sells sea shells by the sea shore"
     check("a larger vocab yields fewer or equal tokens",
           len(big.encode(probe)) <= len(small.encode(probe)))
+    # Why "never": training is greedy, so the smaller vocab's merges are the
+    # first ones the larger vocab learned, and encoding applies the
+    # lowest-ranked merge present first. The larger vocab therefore reaches the
+    # smaller one's tokens before using any merge of its own, and each later
+    # merge only joins two tokens into one.
+    check("the smaller vocab's merges are the first ones the larger vocab learned",
+          list(small.merges.items()) == list(big.merges.items())[:len(small.merges)])
+    rng = random.Random(20261222)
+    probes = []
+    for i in range(300):
+        start = rng.randrange(len(CORPUS))
+        probes.append(CORPUS[start:start + rng.randrange(1, 200)] if i % 2 else
+                      "".join(_random_scalar(rng, 0x10000) if rng.random() < 0.3 else rng.choice(" eatsh")
+                              for _ in range(rng.randrange(1, 60))))
+    check("on 300 seeded probes, in-domain slices and random text, the larger vocab "
+          "never gives more tokens",
+          all(len(big.encode(p)) <= len(small.encode(p)) for p in probes))
 
 
 # --------------------------------------------------------------------------
