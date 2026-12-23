@@ -10,6 +10,7 @@ checks in the sibling projects.
 
 import json
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -87,6 +88,38 @@ def test_roundtrip_on_random_bytes_as_text():
     tok.train(CORPUS, vocab_size=300)
     s = "".join(chr(c) for c in range(0x80)) + "🌍" * 5 + "π≈3.14159"
     check("round-trip survives full ascii range + emoji", tok.decode(tok.encode(s)) == s)
+
+
+def _random_scalar(rng, top):
+    """A code point drawn uniformly from U+0000 to top - 1, skipping the
+    surrogates U+D800 to U+DFFF, which no valid string contains."""
+    c = rng.randrange(top - 0x800)
+    return chr(c + 0x800 if c >= 0xD800 else c)
+
+
+def test_roundtrip_on_random_code_points():
+    # Valid Unicode text is any sequence of scalar values. Half the strings
+    # draw from all 17 planes, unassigned and private-use included, and half
+    # from the BMP, where most 2- and 3-byte characters are. Words from the
+    # training text sit between them so merged tokens border the random ones.
+    tok = BPETokenizer()
+    tok.train(CORPUS, vocab_size=300)
+    rng = random.Random(20261222)
+    strings, failed = [], []
+    for i in range(500):
+        top = 0x10000 if i % 2 else 0x110000
+        pieces = []
+        for _ in range(rng.randrange(1, 40)):
+            r = rng.random()
+            pieces.append("the " if r < 0.2 else " " if r < 0.3 else _random_scalar(rng, top))
+        s = "".join(pieces)
+        strings.append(s)
+        if tok.decode(tok.encode(s)) != s:
+            failed.append(s)
+    widths = {len(ch.encode("utf-8")) for s in strings for ch in s}
+    check("the random strings hold 1-, 2-, 3- and 4-byte characters", widths == {1, 2, 3, 4})
+    check(f"round-trip survives 500 strings of random code points ({len(failed)} failed)",
+          not failed)
 
 
 # --------------------------------------------------------------------------
