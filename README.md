@@ -138,6 +138,10 @@ measured token counts, and describes the character corpus in
 - [forge](https://github.com/devfrankduah/forge): LoRA, DoRA and int8
   fine-tuning in NumPy, on a copy of glassbox's transformer. It works on
   characters, so it doesn't use cleave.
+- [winnow](https://github.com/devfrankduah/winnow): an MCP server that turns
+  documents into compact Markdown and scans them for prompt injection. Its
+  check for lookalike letters covers some of the characters in
+  `docs/invisible-characters.md`.
 
 ## License
 
