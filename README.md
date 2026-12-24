@@ -17,10 +17,19 @@ are still its default).
 
 ## Quick start
 
+Cleave needs Python 3.11 or newer and nothing else. Check with
+`python3 --version`: the `python3` that comes with Apple's developer tools is
+3.9. The virtual environment makes `python` mean the Python you created it with.
+
 ```bash
+git clone https://github.com/devfrankduah/cleave.git
+cd cleave
+python3 -m venv .venv
+source .venv/bin/activate      # on Windows: .venv\Scripts\activate
+
 python -m cleave.demo          # train on the built-in corpus and tokenize a sample
 python -m cleave.export_html   # write cleave_tokenizer.html, a static browser tokenizer
-python tests/test_cleave.py    # run the tests (or: python -m pytest tests -q)
+python tests/test_cleave.py    # run the tests (pytest works too, if you have it)
 ```
 
 ```python
