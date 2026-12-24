@@ -76,7 +76,7 @@ All tests are in `tests/test_cleave.py`.
 | The token counts in the inflation table in docs/invisible-characters.md are what the tokenizer gives, and every variant in it round-trips | `test_invisible_character_inflation_table` |
 
 There are no runtime dependencies: `dependencies = []` in `pyproject.toml`,
-and CI installs nothing but pytest and coverage.
+and the test job installs nothing but pytest and coverage.
 
 ## How it works
 
