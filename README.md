@@ -116,6 +116,15 @@ measured token counts, and describes the character corpus in
 - **Cost figures are illustrative.** `cost_estimate` multiplies the token
   count by reference rates to show scale. They aren't live prices.
 
+## Related repos
+
+- [glassbox](https://github.com/devfrankduah/glassbox): a small transformer in
+  NumPy with every backward pass written by hand. `BPEDataset` there feeds it
+  cleave's tokens.
+- [forge](https://github.com/devfrankduah/forge): LoRA, DoRA and int8
+  fine-tuning in NumPy, on a copy of glassbox's transformer. It works on
+  characters, so it doesn't use cleave.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
