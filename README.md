@@ -18,19 +18,32 @@ are still its default).
 ## Quick start
 
 Cleave needs Python 3.11 or newer and nothing else. Check with
-`python3 --version`: the `python3` that comes with Apple's developer tools is
-3.9. The virtual environment makes `python` mean the Python you created it with.
+`python3 --version`. The `python3` that comes with Apple's developer tools is
+3.9; get a newer one from [python.org](https://www.python.org/downloads/) or
+with `brew install python`, then open a new terminal. On Debian and Ubuntu you
+also need the `python3-venv` package.
 
 ```bash
 git clone https://github.com/devfrankduah/cleave.git
 cd cleave
 python3 -m venv .venv
-source .venv/bin/activate      # on Windows: .venv\Scripts\activate
-
-python -m cleave.demo          # train on the built-in corpus and tokenize a sample
-python -m cleave.export_html   # write cleave_tokenizer.html, a static browser tokenizer
-python tests/test_cleave.py    # run the tests (pytest works too, if you have it)
+source .venv/bin/activate
+python -m cleave.demo
 ```
+
+On Windows, use `py` instead of `python3`, and `.venv\Scripts\activate`
+instead of the `source` line. Once the virtual environment is active, `python`
+means the Python you created it with.
+
+The demo trains on the built-in corpus and tokenizes a sample. Two more
+commands:
+
+| Command | What it does |
+| ------- | ------------ |
+| `python -m cleave.export_html` | writes `cleave_tokenizer.html`, a static browser tokenizer |
+| `python tests/test_cleave.py` | runs the tests (they run under pytest too, if you have it) |
+
+As a library:
 
 ```python
 from cleave import BPETokenizer
