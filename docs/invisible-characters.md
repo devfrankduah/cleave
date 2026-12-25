@@ -123,7 +123,7 @@ ranges, and round-trips every character through the tokenizer.
 If you copy the file into another project, copy its line from
 [`data/SHA256SUMS`](../data/SHA256SUMS) too, so a test there can tell whether the
 copy is still exact. The `version` field goes up by one whenever a character or a
-field changes.
+field changes, and [the changelog](../CHANGELOG.md) says what changed.
 [`data/invisible-characters.schema.json`](../data/invisible-characters.schema.json)
 describes the format.
 

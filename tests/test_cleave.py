@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -303,6 +304,19 @@ def test_checksums_catch_any_change_to_the_data():
     check("a missing file and an unlisted one are caught",
           run() == (1, "invisible-characters.json isn't the file SHA256SUMS lists\n"
                        "renamed.json isn't the file SHA256SUMS lists\n"))
+
+
+def test_the_version_is_the_same_everywhere():
+    import cleave
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    def read(name):
+        with open(os.path.join(root, name), encoding="utf-8") as f:
+            return f.read()
+    version = tomllib.loads(read("pyproject.toml"))["project"]["version"]
+    check("pyproject.toml, the package, CITATION.cff and the changelog give one version",
+          cleave.__version__ == version and f"\nversion: {version}\n" in read("CITATION.cff")
+          and re.search(r"^## (\S+)", read("CHANGELOG.md"), re.M)[1] == version)
 
 
 def test_roundtrip_lookalike_letters():

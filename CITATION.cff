@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: If you use cleave or its invisible-character corpus, please cite it as below.
+title: "Cleave: a byte-level BPE tokenizer and an invisible-character corpus"
+type: software
+authors:
+  - family-names: Duah
+    given-names: Frank
+version: 0.1.0
+license: MIT
+repository-code: https://github.com/devfrankduah/cleave
+abstract: >-
+  A byte-level BPE tokenizer written from scratch in Python with the standard
+  library only, and a list of 433 Unicode characters that hide text or imitate
+  letters, as JSON.
+keywords:
+  - tokenizer
+  - byte-pair encoding
+  - Unicode
+  - invisible characters
+  - prompt injection

@@ -111,6 +111,7 @@ measured token counts, and describes the character corpus in
 | `docs/concepts/bpe.md` | how BPE training, encoding, pre-tokenization and special tokens work, with a worked example |
 | `docs/invisible-characters.md` | how zero-width characters, lookalike letters and combining marks tokenize, with measured token counts |
 | `tests/test_cleave.py` | every test the claims table names; runs with or without pytest |
+| `CHANGELOG.md`, `CITATION.cff` | what changed and when, and how to cite cleave or the corpus |
 | `Makefile` | `make demo`, `make html`, `make test` and `make clean` |
 
 ## Limitations
