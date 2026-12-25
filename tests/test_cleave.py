@@ -947,6 +947,7 @@ def test_exported_js_encoder_matches_python():
         "p\u0430yp\u0430l", "\U0001f469\u200d\U0001f469\u200d\U0001f467 1\ufe0f\u20e3",
         "hello \u043c\u0438\u0440 \u4e16\u754c", "<|endoftext|> after a special",
         "don't we'll they're", "", "   ",
+        "constructor", "toString", "__proto__",  # names every JavaScript object has
     ]
 
     path = os.path.join(tempfile.mkdtemp(), "encode.js")

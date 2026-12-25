@@ -223,7 +223,7 @@ function encode(text){
   }
   const ids = [];
   for (const part of parts){
-    if (part in DATA.specials){ ids.push(DATA.specials[part]); continue; }
+    if (names.includes(part)){ ids.push(DATA.specials[part]); continue; }
     for (const m of part.matchAll(PAT)){
       ids.push(...bpePiece(enc.encode(m[0])));
     }
