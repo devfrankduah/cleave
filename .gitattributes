@@ -1,0 +1,2 @@
+# The checksums are of the exact bytes, so Git mustn't change line endings here.
+data/*.json -text

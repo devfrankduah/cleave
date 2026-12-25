@@ -36,13 +36,14 @@ On Windows, use Command Prompt, with `py` instead of `python3` and
 script by default.) Once the virtual environment is active, `python` means the
 Python you created it with.
 
-The demo trains on the built-in corpus and tokenizes a sample. Two more
+The demo trains on the built-in corpus and tokenizes a sample. Three more
 commands:
 
 | Command | What it does |
 | ------- | ------------ |
 | `python -m cleave.export_html` | writes `cleave_tokenizer.html`, a static browser tokenizer |
 | `python tests/test_cleave.py` | runs the tests (they run under pytest too, if you have it) |
+| `python data/checksums.py` | checks the character corpus against its published checksums |
 
 As a library:
 
@@ -74,6 +75,7 @@ All tests are in `tests/test_cleave.py`.
 | Decoding an id the tokenizer never made raises a `ValueError` that names it | `test_decode_out_of_range_id_raises_valueerror` |
 | The invisible-character corpus has the right names, covers its full ranges, and every character in it round-trips | `test_invisible_corpus_is_well_formed` |
 | The corpus matches its JSON Schema, and the schema refuses broken entries | `test_invisible_corpus_matches_its_schema` (needs `jsonschema`) |
+| A changed, missing or added data file no longer matches `data/SHA256SUMS` | `test_checksums_catch_any_change_to_the_data` |
 | The token counts in the inflation table in docs/invisible-characters.md are what the tokenizer gives, and every variant in it round-trips | `test_invisible_character_inflation_table` |
 
 There are no runtime dependencies: `dependencies = []` in `pyproject.toml`. The
@@ -105,6 +107,7 @@ measured token counts, and describes the character corpus in
 | `cleave/demo.py` | trains on that corpus and prints merges, a tokenized sample and a merge tree |
 | `data/invisible-characters.json` | 433 characters that hide text or imitate letters, in five categories (zero-width, tags, bidi, variation selectors, lookalikes), as plain-ASCII JSON |
 | `data/invisible-characters.schema.json` | its JSON Schema (draft 2020-12) |
+| `data/checksums.py`, `data/SHA256SUMS` | the sha256 of both files, and a script that checks them |
 | `docs/concepts/bpe.md` | how BPE training, encoding, pre-tokenization and special tokens work, with a worked example |
 | `docs/invisible-characters.md` | how zero-width characters, lookalike letters and combining marks tokenize, with measured token counts |
 | `tests/test_cleave.py` | every test the claims table names; runs with or without pytest |

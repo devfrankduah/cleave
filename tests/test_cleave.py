@@ -284,6 +284,27 @@ def test_invisible_corpus_matches_its_schema():
         check(f"the schema refuses {what}", not validator.is_valid(broken))
 
 
+def test_checksums_catch_any_change_to_the_data():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    data = os.path.join(tempfile.mkdtemp(), "data")
+    shutil.copytree(os.path.join(root, "data"), data)
+
+    def run(*args):
+        done = subprocess.run([sys.executable, os.path.join(data, "checksums.py"), *args],
+                              capture_output=True, text=True)
+        return done.returncode, done.stdout
+    check("the published files match SHA256SUMS", run() == (0, "every file in data/ matches SHA256SUMS\n"))
+    corpus = os.path.join(data, "invisible-characters.json")
+    with open(corpus, "ab") as f:
+        f.write(b"\n")
+    check("one added byte is caught", run() == (1, "invisible-characters.json isn't the file SHA256SUMS lists\n"))
+    check("--write lists the changed file, and then it matches", run("--write")[0] == 0 and run()[0] == 0)
+    os.rename(corpus, os.path.join(data, "renamed.json"))
+    check("a missing file and an unlisted one are caught",
+          run() == (1, "invisible-characters.json isn't the file SHA256SUMS lists\n"
+                       "renamed.json isn't the file SHA256SUMS lists\n"))
+
+
 def test_roundtrip_lookalike_letters():
     tok = _demo_tok()
     pairs = [
