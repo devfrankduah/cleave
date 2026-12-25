@@ -520,6 +520,22 @@ def test_save_load_roundtrip():
     check("reloaded tokenizer decodes identically", reloaded.decode(ids_before) == probe)
 
 
+def test_training_again_starts_over():
+    again = BPETokenizer(["<|end|>"]).train("aaab aaab " * 9, vocab_size=263)
+    again.train(CORPUS, vocab_size=300)
+    once = BPETokenizer(["<|end|>"]).train(CORPUS, vocab_size=300)
+    check("a tokenizer trained twice is the one its last text makes", vars(again) == vars(once))
+    probe = "aaab the cat sat<|end|>"
+    check("and still round-trips", again.decode(again.encode(probe)) == probe)
+    for text, size in (("abab\ud800", 300), (None, 300), ("abab", 300.0)):
+        try:
+            again.train(text, vocab_size=size)
+            failed = False
+        except (UnicodeEncodeError, TypeError):
+            failed = True
+        check("a training that fails leaves the tokenizer as it was", failed and vars(again) == vars(once))
+
+
 def test_encode_decode_identity_stress():
     # train once, verify identity across many slices of the corpus
     tok = BPETokenizer(); tok.train(CORPUS, vocab_size=450)

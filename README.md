@@ -74,6 +74,7 @@ All tests are in `tests/test_cleave.py`.
 | The most frequent pair is merged first, and training is deterministic | `test_known_merge_happens`, `test_training_is_deterministic` |
 | More merges never give more tokens (the smaller vocab's merges are a prefix of the larger one's, checked along with 300 seeded probes), and in-domain text compresses to over 1.5 bytes per token | `test_more_merges_means_fewer_tokens`, `test_bpe_actually_compresses` |
 | A special token is always one id, and text containing special tokens round-trips | `test_special_tokens_not_split`, `test_special_tokens_roundtrip`, `test_overlapping_specials_prefer_longest` |
+| Training a tokenizer again starts over, and it still round-trips | `test_training_again_starts_over` |
 | A saved and reloaded tokenizer gives identical ids | `test_save_load_roundtrip`, `test_save_load_no_merges_restores_state` |
 | Decoding an id the tokenizer never made raises a `ValueError` that names it | `test_decode_out_of_range_id_raises_valueerror` |
 | The invisible-character corpus has the right names, covers its full ranges, and every character in it round-trips | `test_invisible_corpus_is_well_formed` |

@@ -111,6 +111,10 @@ class BPETokenizer:
             raise ValueError(f"vocab_size must be >= {self._merge_base} "
                              f"(256 bytes + {len(self.specials)} special tokens)")
         num_merges = vocab_size - self._merge_base
+        # start over, since merges from an earlier training would share their ids with the
+        # new ones; and only replace them at the end, so a failed training changes nothing
+        vocab = {i: bytes([i]) for i in range(256)}
+        merges = {}
 
         # split off special-token strings so they're never merged into
         chunks = self._split_on_specials(text)
@@ -129,13 +133,14 @@ class BPETokenizer:
             # training is fully reproducible run to run
             best = max(counts, key=lambda p: (counts[p], p))
             new_id = self._merge_base + i
-            self.merges[best] = new_id
-            self.vocab[new_id] = self.vocab[best[0]] + self.vocab[best[1]]
+            merges[best] = new_id
+            vocab[new_id] = vocab[best[0]] + vocab[best[1]]
             seqs = [_merge(s, best, new_id) for s in seqs]
             if verbose and (i < 5 or i % 50 == 0):
-                shown = self.vocab[new_id].decode("utf-8", errors="replace")
+                shown = vocab[new_id].decode("utf-8", errors="replace")
                 print(f"  merge {i:4d}: {best} -> {new_id}  ({shown!r}, "
                       f"count {counts[best]})")
+        self.vocab, self.merges = vocab, merges
         return self
 
     # ----------------------------------------------------------------- encode
