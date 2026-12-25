@@ -318,6 +318,15 @@ def test_checksums_catch_any_change_to_the_data():
                        "renamed.json isn't the file SHA256SUMS lists\n"))
 
 
+def test_a_star_import_gives_the_public_names():
+    names = {}
+    exec("from cleave import *", names)
+    del names["__builtins__"]
+    check("from cleave import * gives the six public names",
+          sorted(names) == ["BPETokenizer", "REFERENCE_PRICES", "cost_estimate",
+                            "explain_token", "stats", "token_breakdown"])
+
+
 def test_the_version_is_the_same_everywhere():
     import cleave
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
