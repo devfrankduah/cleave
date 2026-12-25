@@ -8,6 +8,12 @@ changes. There are no tagged releases yet: 0.1.0 is what's on `main`.
 
 2026-12-25
 
+- Fixed: training a tokenizer a second time gave some tokens the same id, and text
+  came back changed. Training starts over now.
+- Fixed: a special token listed twice took the id of the first merge.
+- Fixed: a special token with half of a surrogate pair in it was accepted, and `save`
+  then failed after it had emptied the file. `BPETokenizer` now refuses the token, and
+  `save` no longer empties the file for a tokenizer it can't write out as UTF-8.
 - The corpus has a JSON Schema, and `data/checksums.py` checks both files against
   `data/SHA256SUMS`. The corpus itself hasn't changed since version 1.
 - `CITATION.cff` and this file.
