@@ -8,7 +8,10 @@ property that makes byte-level BPE trustworthy, and the analogue of the gradient
 checks in the sibling projects.
 """
 
+import ast
+import contextlib
 import copy
+import io
 import json
 import os
 import random
@@ -18,12 +21,13 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+import types
 import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from cleave.bpe import BPETokenizer, _PAT, _merge
-from cleave import analyze
+from cleave import analyze, demo, export_html
 from cleave.corpus import SAMPLE_CORPUS
 from cleave.export_html import build_html
 
@@ -45,6 +49,14 @@ def check(name, cond):
         _FAIL += 1
         print(f"FAIL  {name}")
         raise AssertionError(name)
+
+
+def _printed(run):
+    """The lines run() prints."""
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        run()
+    return out.getvalue().splitlines()
 
 
 CORPUS = (
@@ -679,6 +691,13 @@ def test_decode_out_of_range_id_raises_valueerror():
         message = str(exc)
     check("decode([out-of-range id]) raises ValueError", raised)
     check("ValueError names the offending id", str(10 ** 9) in message)
+    for specials, last in (([], 255), (["<a>", "<b>"], 257)):
+        try:
+            BPETokenizer(specials).decode([999])
+            message = ""
+        except ValueError as exc:
+            message = str(exc)
+        check(f"and the valid ids, special tokens included: 0 to {last}", message.endswith(f"valid ids are 0..{last}"))
 
 
 def test_zero_merge_boundary_still_roundtrips():
@@ -704,6 +723,65 @@ def test_empty_input_guards_no_zero_division():
     check("stats('') tokens==0", s["tokens"] == 0)
     check("stats('') bytes_per_token guarded to 0.0", s["bytes_per_token"] == 0.0)
     check("stats('') chars_per_token guarded to 0.0", s["chars_per_token"] == 0.0)
+
+
+def test_token_breakdown_and_stats_count_right():
+    tok = BPETokenizer(["<end>"]).train("ab" * 9, vocab_size=258)      # one merge: "ab" is 257
+    check("a breakdown gives each token's id, text and size, in order",
+          analyze.token_breakdown(tok, "ab\u00e9<end>") == [
+              {"id": 257, "text": "ab", "bytes": 2},
+              {"id": 0xC3, "text": "\ufffd", "bytes": 1},       # half of the \u00e9: one byte, though \ufffd is three
+              {"id": 0xA9, "text": "\ufffd", "bytes": 1},
+              {"id": 256, "text": "<end>", "bytes": 5}])
+    check("stats counts tokens, characters and bytes, and divides them to two decimals",
+          analyze.stats(tok, "abab\u00e9xyz") == {"tokens": 7, "characters": 8, "bytes": 9,
+                                              "bytes_per_token": 1.29, "chars_per_token": 1.14})
+
+
+def test_compression_ratio_and_vocab_size_are_exact():
+    tok = BPETokenizer(["<end>", "<pad>"]).train("ab" * 9, vocab_size=259)
+    check("four bytes in two tokens is a ratio of 2", tok.compression_ratio("abab") == 2)
+    check("the vocabulary is 256 bytes, two special tokens and a merge", tok.vocab_size == 259)
+
+
+def test_training_leaves_special_tokens_out():
+    tok = BPETokenizer(["<end>"]).train("<end>" * 50 + "ab", vocab_size=300)
+    check("nothing in a special token's own text is merged", tok.merges == {(ord("a"), ord("b")): 257})
+
+
+def test_verbose_training_prints_the_first_merges_and_every_fiftieth():
+    printed = _printed(lambda: BPETokenizer().train(SAMPLE_CORPUS, vocab_size=358, verbose=True))
+    quiet = BPETokenizer().train(SAMPLE_CORPUS, vocab_size=358)
+    merges = list(quiet.merges.items())
+    check("verbose training prints merges 0 to 4, 50 and 100, with their pair and id",
+          [line.split("  (")[0] for line in printed] ==
+          [f"  merge {i:4d}: {merges[i][0]} -> {merges[i][1]}" for i in (0, 1, 2, 3, 4, 50, 100)])
+    line, = _printed(lambda: BPETokenizer().train("ab" * 7, vocab_size=257, verbose=True))
+    check("and the text and count of each", line.endswith("('ab', count 7)"))
+
+
+def test_demo_shows_what_the_tokenizer_does():
+    out = _printed(demo.main)
+    tok = BPETokenizer(["<|endoftext|>"]).train(SAMPLE_CORPUS, vocab_size=512)
+    after = lambda start: next(line[len(start):] for line in out if line.startswith(start))
+    sample = ast.literal_eval(after("Tokenizing: "))
+    ids = tok.encode(sample)
+    check("the demo prints the vocabulary's size and parts",
+          after("final vocab size: ") == "512 (256 bytes + 1 special + 255 merges)")
+    check("each token of the sample, and its id",
+          after("segmented: ") == "|".join(map(tok.token_str, ids)) and after("token ids: ") == str(ids))
+    check("the counts", f"{len(ids)} tokens, {len(sample)} chars, {len(sample.encode())} bytes "
+                        f"({round(len(sample.encode()) / len(ids), 2)} bytes/token)" in out)
+    check("a price for each reference point", sum(" $0.0" in line for line in out) == len(analyze.REFERENCE_PRICES))
+    top = next(i for i, line in enumerate(out) if line.startswith("How token "))
+    tree = out[top + 2:out.index("", top)]
+    root = int(tree[0].split()[1])
+    leaves = bytes(int(line.split("(byte token ")[1][:-1]) for line in tree if "byte token" in line)
+    check("how a merged token was built, down to its bytes, each level further in",
+          root in tok.merges.values() and leaves == tok.token_bytes(root) and len(leaves) > 1
+          and [len(line) - len(line.lstrip()) for line in tree][:2] == [0, 3])
+    check("and that three texts come back the same", [line.split("?")[1].strip() for line in out if "original ?" in line]
+          == ["True"] * 3)
 
 
 def test_overlapping_specials_prefer_longest():
@@ -772,6 +850,9 @@ def test_cost_estimate_default_and_custom_prices():
           set(custom.keys()) == {"flat ($2/M)"})
     check("custom cost matches the formula",
           custom["flat ($2/M)"] == round(n_tokens / 1_000_000 * 2.0, 6))
+    million = analyze.cost_estimate(types.SimpleNamespace(encode=lambda text: range(1_000_000)), text)
+    check("a million tokens cost the price in the label",
+          len(million) == 3 and all(f"(~${dollars:g}/M)" in label for label, dollars in million.items()))
 
 
 def test_save_load_no_merges_restores_state():
@@ -814,6 +895,23 @@ def test_build_html_smoke():
           html.startswith("<!DOCTYPE html>"))
     check("build_html substitutes the data placeholder",
           "/*__DATA__*/" not in html)
+
+
+def test_export_writes_the_page_for_the_built_in_corpus():
+    here = os.getcwd()
+    with tempfile.TemporaryDirectory() as folder:
+        os.chdir(folder)
+        try:
+            printed = _printed(export_html.main)
+            with open("cleave_tokenizer.html", encoding="utf-8") as f:
+                page = f.read()
+            size = os.path.getsize("cleave_tokenizer.html")
+        finally:
+            os.chdir(here)
+    tok = BPETokenizer(["<|endoftext|>"]).train(SAMPLE_CORPUS, vocab_size=512)
+    check("cleave_tokenizer.html is the page for the built-in corpus", page == build_html(tok))
+    check("and its size is what it says",
+          os.linesep != "\n" or f"wrote cleave_tokenizer.html ({size / 1024:.0f} KB, " in printed[-1])
 
 
 def _skip(reason):

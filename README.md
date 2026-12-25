@@ -73,7 +73,8 @@ All tests are in `tests/test_cleave.py`.
 | The exported page's JavaScript encoder gives the same ids as the Python one | `test_exported_js_encoder_matches_python` (runs the page's code under node) |
 | The most frequent pair is merged first, and training is deterministic | `test_known_merge_happens`, `test_training_is_deterministic` |
 | More merges never give more tokens (the smaller vocab's merges are a prefix of the larger one's, checked along with 300 seeded probes), and in-domain text compresses to over 1.5 bytes per token | `test_more_merges_means_fewer_tokens`, `test_bpe_actually_compresses` |
-| A special token is always one id, and text containing special tokens round-trips | `test_special_tokens_not_split`, `test_special_tokens_roundtrip`, `test_overlapping_specials_prefer_longest` |
+| A special token is always one id, and text containing special tokens round-trips | `test_special_tokens_not_split`, `test_special_tokens_roundtrip`, `test_overlapping_specials_prefer_longest`, `test_special_token_listed_twice_has_one_id` |
+| Training learns nothing from the text of a special token | `test_training_leaves_special_tokens_out` |
 | Training a tokenizer again starts over, and it still round-trips | `test_training_again_starts_over` |
 | A saved and reloaded tokenizer gives identical ids, whatever its special tokens are | `test_save_load_roundtrip`, `test_save_load_no_merges_restores_state`, `test_save_load_random_tokenizers` |
 | Decoding an id the tokenizer never made raises a `ValueError` that names it | `test_decode_out_of_range_id_raises_valueerror` |
