@@ -1,2 +1,4 @@
 # The checksums are of the exact bytes, so Git mustn't change line endings here.
 data/*.json -text
+# bash can't read a script with Windows line ends
+*.sh text eol=lf
