@@ -520,6 +520,12 @@ def test_save_load_roundtrip():
     check("reloaded tokenizer decodes identically", reloaded.decode(ids_before) == probe)
 
 
+def test_special_token_listed_twice_has_one_id():
+    tok = BPETokenizer(["<a>", "<b>", "<a>"]).train("xy" * 50, vocab_size=260)
+    check("a special token listed twice gets one id", tok.specials == {"<a>": 256, "<b>": 257})
+    check("that no merge has as well", tok.decode(tok.encode("xyxy<a>xy<b>")) == "xyxy<a>xy<b>")
+
+
 def test_training_again_starts_over():
     again = BPETokenizer(["<|end|>"]).train("aaab aaab " * 9, vocab_size=263)
     again.train(CORPUS, vocab_size=300)

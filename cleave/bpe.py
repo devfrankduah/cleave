@@ -91,9 +91,8 @@ class BPETokenizer:
         self.vocab = {i: bytes([i]) for i in range(256)}
         self.merges = {}
         self.specials = {}
-        if special_tokens:
-            for i, tok in enumerate(special_tokens):
-                self.specials[tok] = 256 + i  # reserve ids just above the bytes
+        for i, tok in enumerate(dict.fromkeys(special_tokens or ())):
+            self.specials[tok] = 256 + i  # reserve ids just above the bytes
         # merged tokens are numbered after any reserved special ids
         self._merge_base = 256 + len(self.specials)
 
