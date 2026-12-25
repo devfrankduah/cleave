@@ -80,7 +80,7 @@ All tests are in `tests/test_cleave.py`.
 | Decoding an id the tokenizer never made raises a `ValueError` that names it | `test_decode_out_of_range_id_raises_valueerror` |
 | The invisible-character corpus has the right names, covers its full ranges, and every character in it round-trips | `test_invisible_corpus_is_well_formed` |
 | The corpus matches its JSON Schema, and the schema refuses broken entries | `test_invisible_corpus_matches_its_schema` (needs `jsonschema`) |
-| A changed, missing or added data file no longer matches `data/SHA256SUMS` | `test_checksums_catch_any_change_to_the_data` |
+| A changed, missing or added JSON file in `data/` no longer matches `data/SHA256SUMS` | `test_checksums_catch_any_change_to_the_data` |
 | The token counts in the inflation table in docs/invisible-characters.md are what the tokenizer gives, and every variant in it round-trips | `test_invisible_character_inflation_table` |
 
 There are no runtime dependencies: `dependencies = []` in `pyproject.toml`. The
@@ -146,13 +146,13 @@ measured token counts, and describes the character corpus in
 - [glassbox](https://github.com/devfrankduah/glassbox): a small transformer in
   NumPy with every backward pass written by hand. `BPEDataset` there feeds it
   cleave's tokens.
-- [forge](https://github.com/devfrankduah/forge): LoRA, DoRA and int8
-  fine-tuning in NumPy, on a copy of glassbox's transformer. It works on
-  characters, so it doesn't use cleave.
+- [forge](https://github.com/devfrankduah/forge): LoRA and DoRA fine-tuning in
+  NumPy, on a copy of glassbox's transformer, and one LoRA layer with an int8
+  base. It works on characters, so it doesn't use cleave.
 - [winnow](https://github.com/devfrankduah/winnow): an MCP server that turns
-  documents into compact Markdown and scans them for prompt injection. Its
-  check for lookalike letters covers some of the characters in
-  `docs/invisible-characters.md`.
+  documents into compact Markdown and scans them for prompt injection. It also
+  keeps the MCP tool definitions you approve and shows what changed in them. Its
+  tests use a copy of `data/invisible-characters.json`.
 
 ## License
 

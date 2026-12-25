@@ -306,7 +306,7 @@ def test_checksums_catch_any_change_to_the_data():
         done = subprocess.run([sys.executable, os.path.join(data, "checksums.py"), *args],
                               capture_output=True, text=True)
         return done.returncode, done.stdout
-    check("the published files match SHA256SUMS", run() == (0, "every file in data/ matches SHA256SUMS\n"))
+    check("the published files match SHA256SUMS", run() == (0, "every JSON file in data/ matches SHA256SUMS\n"))
     corpus = os.path.join(data, "invisible-characters.json")
     with open(corpus, "ab") as f:
         f.write(b"\n")

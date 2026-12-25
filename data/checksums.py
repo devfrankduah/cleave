@@ -32,7 +32,7 @@ def main(args):
     for name in sorted({line.split("  ")[1] for line in different}):
         print(f"{name} isn't the file SHA256SUMS lists")
     if not different:
-        print("every file in data/ matches SHA256SUMS")
+        print("every JSON file in data/ matches SHA256SUMS")
     return 1 if different else 0
 
 
