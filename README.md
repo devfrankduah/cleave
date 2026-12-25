@@ -10,6 +10,9 @@ standard library. It trains on any text, turns text into token ids and back
 without losing a byte, and exports to a single HTML file that tokenizes in the
 browser with no server.
 
+**Status: complete.** It does what I built it to do. I'll fix bugs, but I'm not
+adding features.
+
 I built it as the tokenizer layer for
 [glassbox](https://github.com/devfrankduah/glassbox), my NumPy transformer,
 which tokenizes with a vendored copy of it through `BPEDataset` (characters
