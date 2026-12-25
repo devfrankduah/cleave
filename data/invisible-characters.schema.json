@@ -1,0 +1,83 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://raw.githubusercontent.com/devfrankduah/cleave/main/data/invisible-characters.schema.json",
+ "title": "cleave invisible-character corpus",
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["name", "version", "license", "about", "categories"],
+ "properties": {
+  "name": {"const": "cleave invisible-character corpus"},
+  "version": {
+   "description": "Goes up by one whenever a character or a field changes.",
+   "type": "integer",
+   "minimum": 1
+  },
+  "license": {"const": "MIT"},
+  "about": {"type": "string", "minLength": 1},
+  "categories": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["zero-width", "tags", "bidi", "variation-selectors", "lookalikes"],
+   "properties": {
+    "zero-width": {"$ref": "#/$defs/plain"},
+    "tags": {"$ref": "#/$defs/plain"},
+    "bidi": {
+     "$ref": "#/$defs/category",
+     "properties": {
+      "characters": {
+       "items": {
+        "$ref": "#/$defs/character",
+        "required": ["kind"],
+        "properties": {"kind": {"enum": ["embedding", "override", "isolate", "pop", "mark"]}},
+        "unevaluatedProperties": false
+       }
+      }
+     }
+    },
+    "variation-selectors": {"$ref": "#/$defs/plain"},
+    "lookalikes": {
+     "$ref": "#/$defs/category",
+     "properties": {
+      "characters": {
+       "items": {
+        "$ref": "#/$defs/character",
+        "required": ["looks_like"],
+        "properties": {
+         "looks_like": {"description": "The ASCII letter it imitates.", "type": "string", "pattern": "^[A-Za-z]$"}
+        },
+        "unevaluatedProperties": false
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "$defs": {
+  "category": {
+   "type": "object",
+   "required": ["description", "characters"],
+   "properties": {
+    "description": {"type": "string", "minLength": 1},
+    "characters": {"type": "array", "minItems": 1, "uniqueItems": true}
+   },
+   "unevaluatedProperties": false
+  },
+  "plain": {
+   "$ref": "#/$defs/category",
+   "properties": {
+    "characters": {"items": {"$ref": "#/$defs/character", "unevaluatedProperties": false}}
+   }
+  },
+  "character": {
+   "type": "object",
+   "required": ["codepoint", "char", "name", "utf8_bytes"],
+   "properties": {
+    "codepoint": {"type": "string", "pattern": "^U\\+[0-9A-F]{4,6}$"},
+    "char": {"description": "The character itself, written as a JSON escape.", "type": "string", "minLength": 1, "maxLength": 1},
+    "name": {"description": "Its Unicode name.", "type": "string", "pattern": "^[A-Z0-9 -]+$"},
+    "utf8_bytes": {"description": "How many bytes it takes in UTF-8.", "type": "integer", "minimum": 2, "maximum": 4}
+   }
+  }
+ }
+}

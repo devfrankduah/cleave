@@ -6,7 +6,7 @@ requires-python = ">=3.11"
 dependencies = []          # none: standard library only
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["pytest", "jsonschema"]
 
 [tool.setuptools]
 packages = ["cleave"]

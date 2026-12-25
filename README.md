@@ -73,10 +73,11 @@ All tests are in `tests/test_cleave.py`.
 | A saved and reloaded tokenizer gives identical ids | `test_save_load_roundtrip`, `test_save_load_no_merges_restores_state` |
 | Decoding an id the tokenizer never made raises a `ValueError` that names it | `test_decode_out_of_range_id_raises_valueerror` |
 | The invisible-character corpus has the right names, covers its full ranges, and every character in it round-trips | `test_invisible_corpus_is_well_formed` |
+| The corpus matches its JSON Schema, and the schema refuses broken entries | `test_invisible_corpus_matches_its_schema` (needs `jsonschema`) |
 | The token counts in the inflation table in docs/invisible-characters.md are what the tokenizer gives, and every variant in it round-trips | `test_invisible_character_inflation_table` |
 
-There are no runtime dependencies: `dependencies = []` in `pyproject.toml`,
-and the test job installs nothing but pytest and coverage.
+There are no runtime dependencies: `dependencies = []` in `pyproject.toml`. The
+test job installs only pytest, coverage and jsonschema.
 
 ## How it works
 
@@ -103,6 +104,7 @@ measured token counts, and describes the character corpus in
 | `cleave/corpus.py` | a small built-in training corpus with several scripts in it |
 | `cleave/demo.py` | trains on that corpus and prints merges, a tokenized sample and a merge tree |
 | `data/invisible-characters.json` | 433 characters that hide text or imitate letters, in five categories (zero-width, tags, bidi, variation selectors, lookalikes), as plain-ASCII JSON |
+| `data/invisible-characters.schema.json` | its JSON Schema (draft 2020-12) |
 | `docs/concepts/bpe.md` | how BPE training, encoding, pre-tokenization and special tokens work, with a worked example |
 | `docs/invisible-characters.md` | how zero-width characters, lookalike letters and combining marks tokenize, with measured token counts |
 | `tests/test_cleave.py` | every test the claims table names; runs with or without pytest |

@@ -8,6 +8,7 @@ property that makes byte-level BPE trustworthy, and the analogue of the gradient
 checks in the sibling projects.
 """
 
+import copy
 import json
 import os
 import random
@@ -247,6 +248,40 @@ def test_invisible_corpus_is_well_formed():
     check("every corpus character round-trips through the tokenizer, alone and in a word",
           _roundtrips(tok, [e["char"] for _, e in entries]
                       + ["pa" + e["char"] + "ss" for _, e in entries]))
+
+
+def test_invisible_corpus_matches_its_schema():
+    try:
+        import jsonschema
+    except ImportError:
+        print("skip  the corpus against its schema: that needs `pip install jsonschema`")
+        return
+    data = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
+    with open(os.path.join(data, "invisible-characters.schema.json"), encoding="ascii") as f:
+        schema = json.load(f)
+    with open(os.path.join(data, "invisible-characters.json"), encoding="ascii") as f:
+        corpus = json.load(f)
+    jsonschema.Draft202012Validator.check_schema(schema)
+    validator = jsonschema.Draft202012Validator(schema)
+    check("the corpus matches its schema", validator.is_valid(corpus))
+
+    def character(changed, category):
+        return changed["categories"][category]["characters"][0]
+    for what, break_it in (
+            ("no version", lambda c: c.pop("version")),
+            ("a version that isn't a whole number", lambda c: c.update(version="1")),
+            ("a sixth category", lambda c: c["categories"].update(other=c["categories"]["tags"])),
+            ("a missing category", lambda c: c["categories"].pop("bidi")),
+            ("an extra field", lambda c: character(c, "tags").update(note="x")),
+            ("two characters in one entry", lambda c: character(c, "tags").update(char="ab")),
+            ("a codepoint without U+", lambda c: character(c, "tags").update(codepoint="E0001")),
+            ("a bidi control without its kind", lambda c: character(c, "bidi").pop("kind")),
+            ("a kind outside bidi", lambda c: character(c, "tags").update(kind="mark")),
+            ("a lookalike of something that isn't a letter",
+             lambda c: character(c, "lookalikes").update(looks_like="1"))):
+        broken = copy.deepcopy(corpus)
+        break_it(broken)
+        check(f"the schema refuses {what}", not validator.is_valid(broken))
 
 
 def test_roundtrip_lookalike_letters():
