@@ -92,6 +92,7 @@ class BPETokenizer:
         self.merges = {}
         self.specials = {}
         for i, tok in enumerate(dict.fromkeys(special_tokens or ())):
+            tok.encode("utf-8")  # raises if it holds half of a surrogate pair, as encode() does
             self.specials[tok] = 256 + i  # reserve ids just above the bytes
         # merged tokens are numbered after any reserved special ids
         self._merge_base = 256 + len(self.specials)
@@ -253,8 +254,9 @@ class BPETokenizer:
             "specials": self.specials,
             "merge_base": self._merge_base,
         }
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=0)
+        encoded = json.dumps(data, ensure_ascii=False, indent=0).encode("utf-8")
+        with open(path, "wb") as f:   # opening it empties the file
+            f.write(encoded)
         return path
 
     @classmethod

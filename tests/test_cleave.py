@@ -394,6 +394,15 @@ def test_lone_surrogate_is_rejected():
     except UnicodeEncodeError:
         raised = True
     check("a lone surrogate raises UnicodeEncodeError", raised)
+    # In a special token it couldn't be decoded, and a saved pair of halves would load
+    # as the one character they spell.
+    for token in ("\ud800", "<end\udc00>", "\ud83d\ude00"):
+        try:
+            BPETokenizer([token])
+            raised = False
+        except UnicodeEncodeError:
+            raised = True
+        check(f"and so does the special token {token!r}", raised)
 
 
 # --------------------------------------------------------------------------
@@ -540,6 +549,39 @@ def test_training_again_starts_over():
         except (UnicodeEncodeError, TypeError):
             failed = True
         check("a training that fails leaves the tokenizer as it was", failed and vars(again) == vars(once))
+
+
+def test_a_save_that_fails_leaves_the_file_as_it_was():
+    tok = BPETokenizer(["<end>"]).train("abab", vocab_size=258)
+    path = tok.save(os.path.join(tempfile.mkdtemp(), "tok.json"))
+    # JSON has no bytes, and UTF-8 has no half of a surrogate pair. `load` takes the second.
+    for bad, error in (b"<end>", TypeError), ("\ud800", UnicodeEncodeError):
+        tok.specials = {bad: 256}
+        try:
+            tok.save(path)
+            failed = False
+        except error:
+            failed = True
+        check(f"a save that fails on {bad!r} leaves the file as it was",
+              failed and BPETokenizer.load(path).specials == {"<end>": 256})
+
+
+def test_save_load_random_tokenizers():
+    rng = random.Random(25)
+    pieces = ["a", "b", "ab", " ", "\n", "\u00e9", "\U0001f680", "\u200b", '"', "\\", "<|end|>", "'s"]
+    path = os.path.join(tempfile.mkdtemp(), "tok.json")
+    texts = lambda of, most: "".join(rng.choices(of, k=rng.randint(1, most)))
+    same = []
+    for _ in range(300):
+        specials = [texts(pieces, 3) for _ in range(rng.randint(0, 4))]
+        tok = BPETokenizer(specials)
+        for _ in range(rng.randint(0, 2)):
+            tok.train(texts(pieces, 60), vocab_size=260 + rng.randint(0, 20))
+        back = BPETokenizer.load(tok.save(path))
+        text = texts(pieces + specials, 40)
+        ids = tok.encode(text)
+        same.append(vars(back) == vars(tok) and back.encode(text) == ids and back.decode(ids) == text)
+    check("300 random tokenizers come back from their files as they were", all(same) and len(same) == 300)
 
 
 def test_encode_decode_identity_stress():
