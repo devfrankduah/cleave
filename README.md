@@ -5,10 +5,14 @@
 ![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
-A byte-level BPE tokenizer written from scratch in Python, using only the
-standard library. It trains on any text, turns text into token ids and back
-without losing a byte, and exports to a single HTML file that tokenizes in the
-browser with no server.
+A byte-level BPE (byte pair encoding) tokenizer written from scratch in Python,
+using only the standard library. A language model reads numbers, and a tokenizer
+turns text into them. This one trains on any text, turns text into token ids and
+back without losing a byte, and exports to a single HTML file that tokenizes in
+the browser with no server.
+
+It comes with a [set of 433 characters](docs/invisible-characters.md) that hide
+text or imitate letters, and a measurement of how many tokens such characters add.
 
 **Status: complete.** It does what I built it to do. I'll fix bugs, but I'm not
 adding features.
@@ -44,11 +48,11 @@ commands:
 
 | Command | What it does |
 | ------- | ------------ |
-| `python -m cleave.export_html` | writes `cleave_tokenizer.html`, a static browser tokenizer |
-| `python tests/test_cleave.py` | runs the tests (they run under pytest too, if you have it) |
+| `python -m cleave.export_html` | trains on the built-in corpus and writes `cleave_tokenizer.html`, a static browser tokenizer. For your own, `build_html(tok)` in `cleave.export_html` returns the page |
+| `python tests/test_cleave.py` | runs the tests (they run under pytest too, if you have it). One test needs `node` and one check needs `jsonschema`. Without them, each is skipped |
 | `python data/checksums.py` | checks the character corpus against its published checksums |
 
-As a library:
+As a library, from the cloned folder:
 
 ```python
 from cleave import BPETokenizer
@@ -70,9 +74,9 @@ All tests are in `tests/test_cleave.py`.
 | `decode(encode(text)) == text` for any valid Unicode text, including 500 seeded strings of random code points, half of them drawn from all 17 planes | `test_roundtrip_is_lossless`, `test_roundtrip_on_random_bytes_as_text`, `test_roundtrip_on_random_code_points`, `test_encode_decode_identity_stress` |
 | That includes zero-width characters, lookalike letters, emoji sequences, combining marks and mixed scripts | `test_roundtrip_zero_width_characters`, `test_roundtrip_lookalike_letters`, `test_roundtrip_emoji`, `test_roundtrip_combining_marks`, `test_roundtrip_mixed_scripts` |
 | A lone surrogate, which isn't valid Unicode, raises `UnicodeEncodeError` instead of being guessed at, in text and in a special token | `test_lone_surrogate_is_rejected` |
-| The exported page's JavaScript encoder gives the same ids as the Python one | `test_exported_js_encoder_matches_python` (runs the page's code under node) |
+| The exported page's JavaScript encoder gives the same ids as the Python one on the tested texts. With the letters under [Limitations](#limitations) it can differ | `test_exported_js_encoder_matches_python` (runs the page's code under node) |
 | The most frequent pair is merged first, and training is deterministic | `test_known_merge_happens`, `test_training_is_deterministic` |
-| More merges never give more tokens (the smaller vocab's merges are a prefix of the larger one's, checked along with 300 seeded probes), and in-domain text compresses to over 1.5 bytes per token | `test_more_merges_means_fewer_tokens`, `test_bpe_actually_compresses` |
+| More merges never give more tokens (the smaller vocab's merges are a prefix of the larger one's, checked along with 300 seeded probes), and a sentence like the training text comes to over 1.5 bytes per token with a 500-token vocabulary | `test_more_merges_means_fewer_tokens`, `test_bpe_actually_compresses` |
 | A special token is always one id, and text containing special tokens round-trips | `test_special_tokens_not_split`, `test_special_tokens_roundtrip`, `test_overlapping_specials_prefer_longest`, `test_special_token_listed_twice_has_one_id` |
 | Training learns nothing from the text of a special token | `test_training_leaves_special_tokens_out` |
 | Training a tokenizer again starts over, and it still round-trips | `test_training_again_starts_over` |
@@ -130,6 +134,8 @@ measured token counts, and describes the character corpus in
   laptop, 256 merges take 0.5 s on 21 KB and 2.5 s on 103 KB, and the time
   grows with corpus size times the number of merges. A multi-megabyte corpus
   takes minutes. Production tokenizers update the counts incrementally.
+- **Only its own vocabularies.** It can't load GPT-2's, tiktoken's or Hugging
+  Face's, so its token counts aren't the ones an API would bill you for.
 - **No normalization.** The one-code-point and two-code-point spellings of
   `é` encode differently. That's what keeps the round-trip exact; normalize
   before encoding if you want them treated alike.
