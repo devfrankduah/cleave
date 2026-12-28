@@ -5,18 +5,28 @@
 ![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
-A language model reads numbers, and a tokenizer turns text into them. Cleave is a
-tokenizer written from scratch in Python, using only the standard library. I built it
-for [glassbox](https://github.com/devfrankduah/glassbox), my small transformer in NumPy.
+A language model reads numbers, and a tokenizer turns text into them. It cuts the text into
+pieces, called tokens, and gives each piece a number. This is how cleave cuts up a sentence, with
+the numbers below it:
 
-- It trains on any text and turns text into numbers (tokens) and back without losing a byte.
-- It exports a trained tokenizer to one HTML file that works in a browser with no server.
-- It comes with [433 characters](docs/invisible-characters.md) that hide text or imitate
-  letters, and a measurement of how many tokens they add.
+```text
+The| model| rea|ds| to|kens|,| not| t|ext|.
+367, 390, 384, 302, 284, 345, 44, 380, 257, 321, 46
+```
 
-The method is byte pair encoding (BPE). It starts from single bytes and joins the pair that's
-most frequent, over and over, so a common piece like ` the` ends up as one token.
-[docs/concepts/bpe.md](docs/concepts/bpe.md) explains it with a worked example.
+Cleave is written from scratch in Python with nothing but the standard library. It's for learning
+how tokenizers work, and [glassbox](https://github.com/devfrankduah/glassbox), my small language
+model in NumPy, can use it.
+
+- It learns its pieces from a text you give it. It starts from single bytes and joins the pair
+  that's most frequent, over and over, so ` the` ends up as one piece. That's called byte pair
+  encoding (BPE), and [docs/concepts/bpe.md](docs/concepts/bpe.md) explains it with an example.
+- The numbers turn back into the same text, byte for byte.
+- It can write a trained tokenizer to one HTML page. You type in it and see the pieces, with no
+  server.
+- It comes with a list of [433 characters](docs/invisible-characters.md) that people can't see or
+  that imitate letters. They can hide text from a person and still cost tokens: with a zero-width
+  space after every character, a sentence of 137 characters goes from 74 tokens to 545.
 
 ## Try it
 
@@ -30,13 +40,14 @@ source .venv/bin/activate
 python -m cleave.demo
 ```
 
-The demo trains on a small built-in text and shows how a sentence is cut up. Three more commands:
+The demo trains on a small built-in text and cuts up the sentence above, with an emoji and a few
+other harder characters added. Three more commands:
 
 | Command | What it does |
 | ------- | ------------ |
 | `python -m cleave.export_html` | trains on the built-in text and writes `cleave_tokenizer.html`, the page for a browser. For a tokenizer of your own, `build_html(tok)` in `cleave.export_html` returns the page |
 | `python tests/test_cleave.py` | runs the tests. One needs `node` and one check needs `jsonschema`, and they're skipped without them |
-| `python data/checksums.py` | checks the 433 characters against their published checksums |
+| `python data/checksums.py` | checks that the list of 433 characters is the one that `data/SHA256SUMS` describes |
 
 In your own code, from the cloned folder:
 
@@ -45,7 +56,7 @@ from cleave import BPETokenizer
 from cleave.corpus import SAMPLE_CORPUS
 
 tok = BPETokenizer()
-tok.train(SAMPLE_CORPUS, vocab_size=512)
+tok.train(SAMPLE_CORPUS, vocab_size=512)    # 256 single bytes and 256 joined pieces
 
 ids = tok.encode("hello 🌍 café 日本")
 assert tok.decode(ids) == "hello 🌍 café 日本"
@@ -59,10 +70,10 @@ terminal. On Debian and Ubuntu you also need the `python3-venv` package.
 
 ## What it can't do
 
-- It can't load the vocabulary of GPT-2, tiktoken or Hugging Face, so its counts aren't the
-  ones an API would bill you for.
-- Training is slow: 256 merges on 103 KB of text take 2.5 s on my laptop, and a text of several
-  megabytes takes minutes.
+- It can't load the pieces that another tokenizer learned, such as GPT-2's, so its counts aren't
+  the ones an API would bill you for.
+- Training is slow: learning 256 pieces from 103 KB of text takes 2.5 s on my laptop, and a text
+  of several megabytes takes minutes.
 
 [docs/limits.md](docs/limits.md) has the rest.
 
@@ -74,8 +85,8 @@ terminal. On Debian and Ubuntu you also need the `python3-venv` package.
 
 Cleave is finished: I fix bugs and don't add features.
 
-Related: [glassbox](https://github.com/devfrankduah/glassbox) can read cleave's tokens, from a
-copy of it. [forge](https://github.com/devfrankduah/forge) fine-tunes a copy of glassbox's
+Related: [glassbox](https://github.com/devfrankduah/glassbox) has a copy of cleave and can train on
+its tokens. [forge](https://github.com/devfrankduah/forge) fine-tunes a copy of glassbox's
 transformer. [winnow](https://github.com/devfrankduah/winnow) shows when the tools an AI app
 uses have changed, and its tests use a copy of the 433 characters.
 
