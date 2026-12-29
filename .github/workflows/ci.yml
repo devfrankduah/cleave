@@ -36,6 +36,23 @@ jobs:
       - name: Coverage report (informational, non-blocking)
         run: coverage report -m || true
 
+  gpt2:
+    # Compares cleave's GPT-2 token ids with tiktoken's. Each of these Pythons has a
+    # different version of Unicode, which decides what counts as a letter.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.14", "3.15"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "${{ matrix.python-version }}"
+      - run: pip install tiktoken==0.14.0
+      - run: python tests/gpt2_against_tiktoken.py
+
   readme:
     # Ubuntu's own Python and nothing else installed, like a newcomer's machine.
     runs-on: ubuntu-latest
