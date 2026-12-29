@@ -7,6 +7,9 @@ dist/
 # exported tokenizer (regenerate with `python -m cleave.export_html`)
 cleave_tokenizer.html
 
+# GPT-2's merges, which `python -m cleave.gpt2` downloads
+gpt2-merges.bpe
+
 # test / coverage
 .pytest_cache/
 .coverage

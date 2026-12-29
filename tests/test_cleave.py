@@ -30,6 +30,7 @@ from cleave.bpe import BPETokenizer, _PAT, _merge
 from cleave import analyze, demo, export_html
 from cleave.corpus import SAMPLE_CORPUS
 from cleave.export_html import build_html
+from cleave.gpt2 import GPT2Tokenizer, fetch_merges, split_pattern
 
 _PASS = 0
 _FAIL = 0
@@ -921,6 +922,81 @@ def test_export_writes_the_page_for_the_built_in_corpus():
     check("cleave_tokenizer.html is the page for the built-in corpus", page == build_html(tok))
     check("and its size is what it says",
           os.linesep != "\n" or f"wrote cleave_tokenizer.html ({size / 1024:.0f} KB, " in printed[-1])
+
+
+# --------------------------------------------------------------------------
+# GPT-2's merges. tests/gpt2_against_tiktoken.py compares every id with OpenAI's
+# own tokenizer. These need no download: they use the file's first ten merges.
+# --------------------------------------------------------------------------
+
+_FIRST_MERGES = ("#version: 0.2\n\u0120 t\n\u0120 a\nh e\ni n\nr e\no n\n\u0120t he\n"
+                 "e r\n\u0120 s\na t\n")
+
+
+def _gpt2_tokenizer(merges=_FIRST_MERGES):
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "merges.bpe")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(merges)
+        return GPT2Tokenizer.load(path)
+
+
+def test_gpt2_ids_are_the_published_ones():
+    tok = _gpt2_tokenizer()
+    check("single bytes have GPT-2's ids, with the printable ones first",
+          tok.encode("!~\n ") == [0, 93, 198, 220] and tok.encode("\u00e9") == [127, 102])
+    check("the first merges have ids from 256 up",
+          tok.encode(" the hat") == [262, 220, 71, 265] and tok.encode("the") == [83, 258])
+    check("every byte has one id, and it stands for that byte",
+          sorted(tok.vocab[i] for i in range(256)) == [bytes([b]) for b in range(256)])
+    text = "  don't\u2028<|endoftext|> \U0001f469\u200d\U0001f467 \x00\x1c"
+    ids = tok.encode(text)
+    check("<|endoftext|> comes after the last merge and the text comes back",
+          ids.count(tok.vocab_size - 1) == 1 and tok.decode(ids) == text)
+
+
+def test_gpt2_splits_text_the_way_gpt2_does():
+    for text, pieces in {
+        "it's 2nd  time": ["it", "'s", " 2", "nd", " ", " time"],        # digits apart from letters
+        "x\n\n y  ": ["x", "\n\n", " y", "  "],
+        "IT'S the _dog_": ["IT", "'", "S", " the", " _", "dog", "_"],     # only lower-case endings
+        "\u00bd\u0967 \u0915\u094d": ["\u00bd\u0967", " \u0915", "\u094d"],     # a mark isn't a letter
+        "a\x1cb\x85\u200bc": ["a", "\x1c", "b", "\x85", "\u200b", "c"],      # U+001C isn't a space here
+    }.items():
+        check(f"GPT-2's pieces of {text!r}", split_pattern().findall(text) == pieces)
+
+
+def test_gpt2_vocabulary_is_fixed():
+    tok = _gpt2_tokenizer()
+    for what, call in {"trained": lambda: tok.train("text", 300), "saved": lambda: tok.save("x.json"),
+                       "exported": lambda: build_html(tok)}.items():
+        try:
+            call()
+            refused = False
+        except TypeError as error:
+            refused = "GPT-2" in str(error)
+        check(f"GPT-2's tokenizer can't be {what}", refused)
+
+
+def test_a_file_that_isnt_gpt2s_merges_is_refused():
+    for name, merges in {"a pair of unknown tokens": "ab c\n", "a line of three": "a b c\n",
+                         "a line of one": "a\n"}.items():
+        try:
+            _gpt2_tokenizer(merges)
+            refused = False
+        except ValueError as error:
+            refused = "isn't a file of GPT-2 merges" in str(error)
+        check(f"a merges file with {name} is refused", refused)
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "merges.bpe")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(_FIRST_MERGES)
+        try:
+            fetch_merges(path)
+            refused = False
+        except ValueError as error:
+            refused = "SHA-256" in str(error)
+        check("a file with other merges isn't taken for GPT-2's", refused)
 
 
 def _skip(reason):

@@ -17,10 +17,13 @@ import json
 
 from .bpe import BPETokenizer
 from .corpus import SAMPLE_CORPUS
+from .gpt2 import GPT2Tokenizer
 
 
 def build_html(tok):
     """Return a complete HTML document string for the given trained tokenizer."""
+    if isinstance(tok, GPT2Tokenizer):
+        raise TypeError("the page splits text the way cleave does, so it can't show GPT-2's tokens")
     # Export merges as [a, b, new_id]; the JS rebuilds vocab bytes by replaying.
     merges = [[a, b, nid] for (a, b), nid in tok.merges.items()]
     payload = json.dumps({"merges": merges, "specials": tok.specials,
