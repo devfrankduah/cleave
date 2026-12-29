@@ -780,6 +780,11 @@ def test_demo_shows_what_the_tokenizer_does():
           after("final vocab size: ") == "512 (256 bytes + 1 special + 255 merges)")
     check("each token of the sample, and its id",
           after("segmented: ") == "|".join(map(tok.token_str, ids)) and after("token ids: ") == str(ids))
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "README.md"), encoding="utf-8") as f:
+        pieces, numbers = f.read().split("```text\n")[1].split("\n```")[0].split("\n")
+    check("the README shows how it starts", after("segmented: ").startswith(pieces + "|")
+          and after("token ids: ").startswith(f"[{numbers},") and pieces.count("|") == numbers.count(","))
     check("the counts", f"{len(ids)} tokens, {len(sample)} chars, {len(sample.encode())} bytes "
                         f"({round(len(sample.encode()) / len(ids), 2)} bytes/token)" in out)
     check("a price for each reference point", sum(" $0.0" in line for line in out) == len(analyze.REFERENCE_PRICES))
