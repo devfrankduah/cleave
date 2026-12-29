@@ -67,7 +67,7 @@ assert tok.decode(ids) == "hello 🌍 café 日本"
 
 ## What it guarantees, and the test behind each claim
 
-All tests are in `tests/test_cleave.py`.
+The tests are in `tests/test_cleave.py`, apart from the comparison with tiktoken.
 
 | Claim | Test |
 | ----- | ---- |
@@ -85,10 +85,12 @@ All tests are in `tests/test_cleave.py`.
 | The invisible-character corpus has the right names, covers its full ranges, and every character in it round-trips | `test_invisible_corpus_is_well_formed` |
 | The corpus matches its JSON Schema, and the schema refuses broken entries | `test_invisible_corpus_matches_its_schema` (needs `jsonschema`) |
 | A changed, missing or added JSON file in `data/` no longer matches `data/SHA256SUMS` | `test_checksums_catch_any_change_to_the_data` |
+| With GPT-2's published merges, `GPT2Tokenizer` gives the ids OpenAI's tiktoken gives, on every valid code point, 200,000 random strings and this repository's files, except next to letters newer than Python's copy of Unicode ([docs/gpt2.md](docs/gpt2.md)) | `tests/gpt2_against_tiktoken.py`, which CI runs, and four tests that need no download, such as `test_gpt2_ids_are_the_published_ones` |
 | The token counts in the inflation table in docs/invisible-characters.md are what the tokenizer gives, and every variant in it round-trips | `test_invisible_character_inflation_table` |
 
 There are no runtime dependencies: `dependencies = []` in `pyproject.toml`. The
-test job installs only pytest, coverage and jsonschema.
+test job installs only pytest, coverage and jsonschema, and the comparison with
+GPT-2 installs tiktoken.
 
 ## How it works
 
@@ -110,6 +112,7 @@ measured token counts, and describes the character corpus in
 | File | What it does |
 | ---- | ------------ |
 | `cleave/bpe.py` | the tokenizer: training, `encode`, `decode`, special tokens, JSON save and load |
+| `cleave/gpt2.py` | GPT-2's tokenizer: reads its published merges and gives its ids |
 | `cleave/analyze.py` | token counts, compression ratio, per-token breakdown, cost estimates, and `explain_token`, which shows the merges behind an id |
 | `cleave/export_html.py` | bundles a trained tokenizer into one HTML file that encodes in the browser |
 | `cleave/corpus.py` | a small built-in training corpus with several scripts in it |
@@ -118,24 +121,25 @@ measured token counts, and describes the character corpus in
 | `data/invisible-characters.schema.json` | its JSON Schema (draft 2020-12) |
 | `data/checksums.py`, `data/SHA256SUMS` | the sha256 of both files, and a script that checks them |
 | `docs/concepts/bpe.md` | how BPE training, encoding, pre-tokenization and special tokens work, with a worked example |
+| `docs/gpt2.md` | how to get GPT-2's ids, how they were checked, and the characters where they can differ |
 | `docs/invisible-characters.md` | how zero-width characters, lookalike letters and combining marks tokenize, with measured token counts |
-| `tests/test_cleave.py` | every test the claims table names; runs with or without pytest |
+| `tests/test_cleave.py` | the tests the claims table names; runs with or without pytest |
+| `tests/gpt2_against_tiktoken.py` | compares the ids with OpenAI's own tokenizer |
 | `CHANGELOG.md`, `CITATION.cff` | what changed and when, and how to cite cleave or the corpus |
 | `Makefile` | `make demo`, `make html`, `make test` and `make clean` |
 
 ## Limitations
 
-- **Simplified pre-tokenization.** GPT-2's split pattern needs the
-  third-party `regex` module. Cleave uses an approximation built on the
-  standard `re`. It never affects the round-trip, since the pieces always
-  join back to the input, but its word and space boundaries can differ from
-  GPT-2's.
+- **Simplified pre-tokenization.** A tokenizer you train here splits text with
+  a simpler pattern than GPT-2's, which keeps letters and digits together. It
+  never affects the round-trip, since the pieces always join back to the
+  input. Only `GPT2Tokenizer` splits the way GPT-2 does.
 - **Slow training.** Each merge recounts every pair in the corpus. On my
   laptop, 256 merges take 0.5 s on 21 KB and 2.5 s on 103 KB, and the time
   grows with corpus size times the number of merges. A multi-megabyte corpus
   takes minutes. Production tokenizers update the counts incrementally.
-- **Only its own vocabularies.** It can't load GPT-2's, tiktoken's or Hugging
-  Face's, so its token counts aren't the ones an API would bill you for.
+- **Its own vocabularies, and GPT-2's.** It can't load tiktoken's newer ones or
+  Hugging Face's, so its token counts aren't the ones an API would bill you for.
 - **No normalization.** The one-code-point and two-code-point spellings of
   `é` encode differently. That's what keeps the round-trip exact; normalize
   before encoding if you want them treated alike.

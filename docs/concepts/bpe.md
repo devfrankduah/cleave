@@ -65,9 +65,10 @@ cross those cuts, so a token never glues the end of one word to the start of
 the next. The pieces always join back to the exact input, so the cut can't
 lose anything.
 
-GPT-2 uses a similar pattern, but its version needs the third-party `regex`
-module. Cleave's uses only the standard library `re`, so its word and space
-boundaries can differ from GPT-2's in places.
+GPT-2 uses a similar pattern, but it keeps digits apart from letters, so `2nd`
+is two pieces there and one here. Its pattern is written for the third-party
+`regex` module. [gpt2.py](../../cleave/gpt2.py) builds the same one for the
+standard library's `re`, to give [GPT-2's own ids](../gpt2.md).
 
 ## Special tokens
 

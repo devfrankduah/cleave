@@ -6,6 +6,11 @@ changes. There are no tagged releases yet: 0.1.0 is what's on `main`.
 
 ## 0.1.0
 
+2026-12-28
+
+- `cleave/gpt2.py` reads GPT-2's published merges and gives GPT-2's token ids.
+  `tests/gpt2_against_tiktoken.py` compares them with OpenAI's tokenizer.
+
 2026-12-25
 
 - Fixed: training a tokenizer a second time gave some tokens the same id, and text
