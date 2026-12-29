@@ -59,12 +59,16 @@ CI runs the first four on every pull request, with Python 3.11, 3.14 and 3.15.
 
 Unicode adds letters every year or so, and each program has the version it was built with.
 Python 3.13 has Unicode 15.1 and tiktoken 0.14.0 has 16.0, so 4,382 characters are letters
-or numbers to tiktoken and nothing in particular to Python. 3,995 of them are Egyptian hieroglyphs.
+or numbers to tiktoken and nothing in particular to Python. 3,995 of them are Egyptian
+hieroglyphs.
 
 It only matters when that changes where the text is cut. In all 8 strings above, one of
 those characters comes right before `'s`. tiktoken sees a letter and then the ending `'s`.
-Python sees two marks, the character and the apostrophe, and then an `s`. Python 3.14 also has Unicode 16.0, so there the list is empty. Python
-3.15 has 17.0 and knows letters that tiktoken doesn't.
+Python sees two marks, the character and the apostrophe, and then an `s`.
+
+Python 3.14 has the same version as tiktoken. There the two agree on every character, and
+CI finds no difference in any of its texts, those 8 strings included. Python 3.15 has
+Unicode 17.0 and knows letters that tiktoken doesn't.
 
 The script finds these characters by itself. A text that differs passes only if the ids are
 the same once they're taken out.
