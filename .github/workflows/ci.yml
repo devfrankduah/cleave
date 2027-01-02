@@ -1,11 +1,18 @@
 name: cleave-ci
 
-# Runs the test suite on every push to main and on every pull request, across
-# the full range of Python versions cleave claims to support
-# (requires-python = ">=3.11"). cleave is pure standard library, so the test job
-# installs only the test runner, coverage and a JSON Schema validator for the
-# corpus. The test that runs the exported page's JavaScript uses the node that
-# ships on ubuntu-latest.
+# Runs the test suite across the full range of Python versions cleave claims to support
+# (requires-python = ">=3.11"). cleave is pure standard library, so the test jobs
+# install only the test runner, coverage and a JSON Schema validator for the corpus. The
+# test that runs the exported page's JavaScript uses the node that ships on
+# ubuntu-latest.
+#
+# What runs when:
+# - a draft: nothing, until it's marked as ready
+# - a pull request that changes only .md files: the jobs that read them, which are
+#   every job but `tests`
+# - any other pull request, and a run started by hand: everything
+# - main: `oldest` alone. Pull requests go in by fast-forward, so main gets the very
+#   commit that passed.
 
 on:
   push:
@@ -23,15 +30,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  tests:
+  plan:
+    # Says whether a pull request changes anything but .md files.
+    if: ${{ github.event_name != 'push' && !github.event.pull_request.draft }}
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.changes.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2        # the pull request merged into main, and main itself
+      - name: See what changed
+        id: changes
+        shell: bash
+        run: |
+          code=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            changed=$(git diff --name-only --no-renames HEAD^1 HEAD)
+            echo "$changed"
+            grep -qv '\.md$' <<< "$changed" || code=false
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
+  oldest:
+    # The oldest Python cleave supports. This runs for the docs too: tests read
+    # them, and an example that's too new for it fails here.
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
-      fail-fast: false        # one Python version failing must not hide the others
       matrix:
-        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
-    steps:
+        include:
+          - python-version: "3.11"
+    steps: &test-steps
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
@@ -45,10 +77,21 @@ jobs:
       - name: Coverage report (informational, non-blocking)
         run: coverage report -m || true
 
+  tests:
+    needs: plan
+    if: ${{ needs.plan.outputs.code == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false        # one Python version failing must not hide the others
+      matrix:
+        python-version: ["3.12", "3.13", "3.14", "3.15"]
+    steps: *test-steps
+
   gpt2:
     # Compares cleave's GPT-2 token ids with tiktoken's. Each of these Pythons has a
     # different version of Unicode, which decides what counts as a letter.
-    if: ${{ !github.event.pull_request.draft }}
+    if: ${{ github.event_name != 'push' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -65,7 +108,7 @@ jobs:
 
   readme:
     # Ubuntu's own Python and nothing else installed, like a newcomer's machine.
-    if: ${{ !github.event.pull_request.draft }}
+    if: ${{ github.event_name != 'push' && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     container: ubuntu:24.04
     timeout-minutes: 15
@@ -84,7 +127,7 @@ jobs:
 
   readme-windows:
     # The same commands with the README's changes for Windows, in Command Prompt.
-    if: ${{ !github.event.pull_request.draft }}
+    if: ${{ github.event_name != 'push' && !github.event.pull_request.draft }}
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
